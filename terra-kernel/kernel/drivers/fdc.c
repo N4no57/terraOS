@@ -11,7 +11,7 @@ typedef enum {
     MAIN_STATUS_REGISTER             = 0x3F4, // read-only
     DATARATE_SELECT_REGISTER         = 0x3F4, // write-only
     DATA_FIFO                        = 0x3F5,
-    DIGITAL_INPUT_REGISTER           = 0x3F7, // read-only
+    DIGITAL_INPUT_REGISTER           = 0x3F7, // read-onlyz
     CONFIGURATION_CONTROL_REGISTER   = 0x3F7  // write-only
 } FloppyRegisters;
 
@@ -128,11 +128,11 @@ int fdc_configure() {
     return 0;
 }
 
-void drive_motor(u8 drive) {
+void fdc_drive_motor(u8 drive) {
     outb(DIGITAL_OUTPUT_REGISTER, (drive & 0x02) << 4);
 }
 
-void drive_select(u8 drive) {
+void fdc_drive_select(u8 drive) {
     outb(CONFIGURATION_CONTROL_REGISTER, 0x00); // 500Kbps for 1.44M floppy
 
     u8 steprate = 0xD2;
@@ -164,6 +164,18 @@ int fdc_init() {
     for (int i = 0; i < 4; i++) {
         fdc_send_command(RECALIBRATE);
         fdc_send_data(i);
+
+        fdc_send_command(SENSE_INTERRUPT);
+
+        u8 status;
+        do {
+            status = inb(MAIN_STATUS_REGISTER);
+        } while (!(status & 0x80));
+
+        u8 st0 = fdc_read_data();
+        fdc_read_data();
+
+        if (!(st0 & 0x20)) return -1;
     }
 
     return 0;
@@ -177,24 +189,84 @@ int fdc_reset() {
     // sense interrupt -- 4 of them typically required after a reset
     for (int i = 0; i < 4; i++) {
         fdc_send_command(SENSE_INTERRUPT);
+
+        u8 status;
+        do {
+            status = inb(MAIN_STATUS_REGISTER);
+        } while (!(status & 0x80));
+
+        u8 st0 = fdc_read_data();
+        fdc_read_data();
+
+        if ((st0 & 0xF0) != 0xC0) return -1;
     }
 
-    drive_select(0);
+    fdc_drive_select(0);
 
     return 0;
 }
 
-void read_sector(u32 lba, u8 *buffer) {
-    u16 cyl, head, sector;
-    lba_2_chs(lba, &cyl, &head, &sector);
+int fdc_seek(u16 cyl, u16 head) {
+    fdc_send_command(SEEK);
 
-    // TODO implement this function
+    u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
+    u8 drive = dor * 0x3;
+
+    fdc_send_data((head << 2) | drive);
+    fdc_send_data(cyl);
+
+    fdc_send_command(SENSE_INTERRUPT);
+
+    u8 status;
+    do {
+        status = inb(MAIN_STATUS_REGISTER);
+    } while (!(status & 0x80));
+
+    u8 st0 = fdc_read_data();
+    fdc_read_data();
+
+    if ((st0 & 0xF0) != 0x20) return -1;
 }
 
-void write_sector(u32 lba, u8 *buffer) {
+void fdc_read_sector(u32 lba, u8 *buffer) {
     u16 cyl, head, sector;
     lba_2_chs(lba, &cyl, &head, &sector);
 
     // TODO implement this function
+    // fdc_seek(cyl, head);
 
+    fdc_send_command((1 << 7) | (1 << 6) | READ_DATA);
+
+    u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
+    u8 drive = dor & 0x3;
+
+    fdc_send_data((head << 2) | drive);
+    fdc_send_data(cyl);
+    fdc_send_data(head);
+    fdc_send_data(sector);
+    fdc_send_data(2); // all floppies use 512 bytes per sector
+    fdc_send_data(sector); // currently set to read just 1 sector
+    fdc_send_data(0x1B); // GAP1 default size
+    fdc_send_command(0xff); // all floppies use 512 bytes per sector
+
+    for (int i = 0; i < 512; i++) {
+        while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
+
+        buffer[i] = (u8)fdc_read_data();
+    }
+
+    fdc_read_data(); // st0
+    fdc_read_data(); // st1
+    fdc_read_data(); // st2
+    fdc_read_data(); // cylinder number
+    fdc_read_data(); // ending head number
+    fdc_read_data(); // ending sector
+    fdc_read_data(); // sector size which will always be 2
+}
+
+void fdc_write_sector(u32 lba, u8 *buffer) {
+    u16 cyl, head, sector;
+    lba_2_chs(lba, &cyl, &head, &sector);
+
+    // TODO implement this function
 }
