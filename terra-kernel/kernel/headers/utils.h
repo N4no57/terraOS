@@ -58,9 +58,9 @@ struct regs {
 };
 
 struct task {
-    u32 pid;
     u64 *pml4t;
     struct regs regs;
+    u32 pid;
     u8 state;
 };
 
