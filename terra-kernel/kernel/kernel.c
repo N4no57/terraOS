@@ -77,16 +77,16 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     // file system testing
 
-    // init_block_device_interface();
-
-    // BlockDevice floppy_disk = {
-    //     .read_sector = NULL,
-    //     .write_sector = NULL,
-    // };
-
-    // register_block_device(&floppy_disk);
-
     fdc_init();
+
+    init_block_device_interface();
+
+    BlockDevice floppy_disk = {
+        .read_sector = fdc_read_sector,
+        .write_sector = fdc_write_sector,
+    };
+
+    register_block_device(&floppy_disk);
 
     while (1) {
         __asm__ volatile ("hlt");
