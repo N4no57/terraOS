@@ -3,8 +3,8 @@
 typedef struct BlockDevice {
     u32 id;
 
-    u64 sector_count;
     u32 sector_size;
+    u64 sector_count;
     
     int (*read_sector)(struct BlockDevice *device, u32 lba, u32 count, void *buffer);
 
