@@ -64,10 +64,6 @@ typedef enum {
    LOCK =                       0x94    // * protect controller params from a reset
 } FloppyCommands;
 
-typedef struct FDCDriverData {
-    u8 drive_num;
-} FDCDriverData;
-
 void lba_2_chs(u32 lba, u16 *cyl, u16 *head, u16 *sector) {
     *cyl    = lba / (2 * FLOPPY_144_SECTORS_PER_TRACK);
     *head   = ((lba % (2 * FLOPPY_144_SECTORS_PER_TRACK)) / FLOPPY_144_SECTORS_PER_TRACK);
@@ -153,9 +149,7 @@ void fdc_drive_select(u8 drive) {
     fdc_send_data(steprate);
     fdc_send_data(headload);
 
-    u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
     outb(DIGITAL_OUTPUT_REGISTER, drive & 0x02);
-    dor = inb(DIGITAL_OUTPUT_REGISTER);
 }
 
 int fdc_init() {
@@ -245,6 +239,13 @@ int fdc_seek(u16 cyl, u16 head) {
 
 // note: try and implement some multihead read bs or sum idk
 int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
+    if (count == 0) return 1;
+
+    count -= 1;
+
+    if (lba >= device->sector_count) return 2;
+    if (lba + count >= device->sector_count) return 3;
+
     FDCDriverData *data = device->driver_data;
 
     fdc_drive_select(data->drive_num);
@@ -255,32 +256,33 @@ int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
     lba_2_chs(lba, &cyl, &head, &sector);
     lba_2_chs(lba + count, &cyl_end, &head_end, &sector_end);
 
-    // TODO make this function do an arbitrary number of sectors with count field
+    int next_i = 0;
 
     for (u16 c = cyl; c <= cyl_end; c++) {
-        for (u16 h = head; h < head_end; h++) {
-            fdc_send_command((0 << 7) | (1 << 6) | READ_DATA);
+        u16 h_count = c == cyl_end ? head_end : 1;
 
-            u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
-            u8 drive = dor & 0x3;
+        for (u16 h = head; h <= h_count; h++) {
+            fdc_send_command((0 << 7) | (1 << 6) | READ_DATA);
 
             u16 sector_s = c == cyl_end ? h == head_end ? sector : 1 : 1;
             u16 sector_e = c == cyl_end ? h == head_end ? sector_end : 18 : 18;
 
-            fdc_send_data((h << 2) | drive);
+            fdc_send_data((h << 2) | data->drive_num);
             fdc_send_data(c);
             fdc_send_data(h);
             fdc_send_data(sector_s);
             fdc_send_data(2); // all floppies use 512 bytes per sector
-            fdc_send_data(sector_e); // currently set to read just 1 sector
+            fdc_send_data(sector_e); // what sector to stop reading
             fdc_send_data(0x1B); // GAP1 default size
             fdc_send_command(0xff); // all floppies use 512 bytes per sector
 
-            for (int i = 0; i < 512; i++) {
+            for (int i = next_i; i < next_i + 512 * (sector_e - sector_s + 1); i++) {
                 while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
 
                 ((u8 *)buffer)[i] = (u8)fdc_read_data();
             }
+
+            next_i += 512 * (sector_e - sector_s + 1);
 
             fdc_read_data(); // st0
             fdc_read_data(); // st1

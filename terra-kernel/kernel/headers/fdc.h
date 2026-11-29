@@ -3,6 +3,10 @@
 
 #include "block_device.h"
 
+typedef struct FDCDriverData {
+    u8 drive_num;
+} FDCDriverData;
+
 int fdc_init();
 int fdc_reset();
 
