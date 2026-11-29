@@ -64,6 +64,10 @@ typedef enum {
    LOCK =                       0x94    // * protect controller params from a reset
 } FloppyCommands;
 
+typedef struct FDCDriverData {
+    u8 drive_num;
+} FDCDriverData;
+
 void lba_2_chs(u32 lba, u16 *cyl, u16 *head, u16 *sector) {
     *cyl    = lba / (2 * FLOPPY_144_SECTORS_PER_TRACK);
     *head   = ((lba % (2 * FLOPPY_144_SECTORS_PER_TRACK)) / FLOPPY_144_SECTORS_PER_TRACK);
@@ -128,8 +132,15 @@ int fdc_configure() {
     return 0;
 }
 
-void fdc_drive_motor(u8 drive) {
-    outb(DIGITAL_OUTPUT_REGISTER, (drive & 0x02) << 4);
+void fdc_drive_motor_toggle() {
+    u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
+
+    u8 drive = dor & 0x3;
+    u8 motor_status = (dor & (1 << (4 + drive))) >> (3 + drive);
+
+    dor |= (!motor_status & 0x1) << (4 + drive);
+
+    outb(DIGITAL_OUTPUT_REGISTER, dor);
 }
 
 void fdc_drive_select(u8 drive) {
@@ -142,7 +153,9 @@ void fdc_drive_select(u8 drive) {
     fdc_send_data(steprate);
     fdc_send_data(headload);
 
+    u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
     outb(DIGITAL_OUTPUT_REGISTER, drive & 0x02);
+    dor = inb(DIGITAL_OUTPUT_REGISTER);
 }
 
 int fdc_init() {
@@ -226,14 +239,69 @@ int fdc_seek(u16 cyl, u16 head) {
     fdc_read_data();
 
     if ((st0 & 0xF0) != 0x20) return -1;
+
+    return 0;
 }
 
-void fdc_read_sector(u32 lba, u8 *buffer) {
+// note: try and implement some multihead read bs or sum idk
+int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
+    FDCDriverData *data = device->driver_data;
+
+    fdc_drive_select(data->drive_num);
+    fdc_drive_motor_toggle();
+
+    u16 cyl, head, sector;
+    u16 cyl_end, head_end, sector_end;
+    lba_2_chs(lba, &cyl, &head, &sector);
+    lba_2_chs(lba + count, &cyl_end, &head_end, &sector_end);
+
+    // TODO make this function do an arbitrary number of sectors with count field
+
+    for (u16 c = cyl; c <= cyl_end; c++) {
+        for (u16 h = head; h < head_end; h++) {
+            fdc_send_command((0 << 7) | (1 << 6) | READ_DATA);
+
+            u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
+            u8 drive = dor & 0x3;
+
+            u16 sector_s = c == cyl_end ? h == head_end ? sector : 1 : 1;
+            u16 sector_e = c == cyl_end ? h == head_end ? sector_end : 18 : 18;
+
+            fdc_send_data((h << 2) | drive);
+            fdc_send_data(c);
+            fdc_send_data(h);
+            fdc_send_data(sector_s);
+            fdc_send_data(2); // all floppies use 512 bytes per sector
+            fdc_send_data(sector_e); // currently set to read just 1 sector
+            fdc_send_data(0x1B); // GAP1 default size
+            fdc_send_command(0xff); // all floppies use 512 bytes per sector
+
+            for (int i = 0; i < 512; i++) {
+                while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
+
+                ((u8 *)buffer)[i] = (u8)fdc_read_data();
+            }
+
+            fdc_read_data(); // st0
+            fdc_read_data(); // st1
+            fdc_read_data(); // st2
+            fdc_read_data(); // cylinder number
+            fdc_read_data(); // ending head number
+            fdc_read_data(); // ending sector
+            fdc_read_data(); // sector size which will always be 2
+        }
+    }
+
+    fdc_drive_motor_toggle();
+
+    return 0;
+}
+
+int fdc_write_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
     u16 cyl, head, sector;
     lba_2_chs(lba, &cyl, &head, &sector);
 
-    // TODO implement this function
-    // fdc_seek(cyl, head);
+    // TODO make this function do an arbitrary number of sectors with count field
 
     fdc_send_command((1 << 7) | (1 << 6) | READ_DATA);
 
@@ -252,7 +320,7 @@ void fdc_read_sector(u32 lba, u8 *buffer) {
     for (int i = 0; i < 512; i++) {
         while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
 
-        buffer[i] = (u8)fdc_read_data();
+        fdc_send_data(((u8 *)buffer)[i]);
     }
 
     fdc_read_data(); // st0
@@ -262,11 +330,6 @@ void fdc_read_sector(u32 lba, u8 *buffer) {
     fdc_read_data(); // ending head number
     fdc_read_data(); // ending sector
     fdc_read_data(); // sector size which will always be 2
-}
 
-void fdc_write_sector(u32 lba, u8 *buffer) {
-    u16 cyl, head, sector;
-    lba_2_chs(lba, &cyl, &head, &sector);
-
-    // TODO implement this function
+    return 0;
 }
