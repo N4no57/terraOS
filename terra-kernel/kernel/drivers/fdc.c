@@ -240,32 +240,32 @@ int fdc_seek(u16 cyl, u16 head) {
 // note: try and implement some multihead read bs or sum idk
 int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
     if (count == 0) return 1;
-
-    count -= 1;
-
     if (lba >= device->sector_count) return 2;
-    if (lba + count >= device->sector_count) return 3;
+    if (count > device->sector_count - lba) return 3;
 
     FDCDriverData *data = device->driver_data;
 
     fdc_drive_select(data->drive_num);
     fdc_drive_motor_toggle();
 
+    u16 lba_end = lba + count - 1;
+
     u16 cyl, head, sector;
     u16 cyl_end, head_end, sector_end;
     lba_2_chs(lba, &cyl, &head, &sector);
-    lba_2_chs(lba + count, &cyl_end, &head_end, &sector_end);
+    lba_2_chs(lba_end, &cyl_end, &head_end, &sector_end);
 
     int next_i = 0;
 
     for (u16 c = cyl; c <= cyl_end; c++) {
-        u16 h_count = c == cyl_end ? head_end : 1;
+        u16 head_s = c == cyl ? head : 0;
+        u16 head_e = c == cyl_end ? head_end : 1;
 
-        for (u16 h = head; h <= h_count; h++) {
+        for (u16 h = head_s; h <= head_e; h++) {
             fdc_send_command((0 << 7) | (1 << 6) | READ_DATA);
 
-            u16 sector_s = c == cyl_end ? h == head_end ? sector : 1 : 1;
-            u16 sector_e = c == cyl_end ? h == head_end ? sector_end : 18 : 18;
+            u16 sector_s = (c == cyl && h == head) ? sector : 1;
+            u16 sector_e = (c == cyl_end && h == head_end) ? sector_end : 18;
 
             fdc_send_data((h << 2) | data->drive_num);
             fdc_send_data(c);
@@ -274,15 +274,17 @@ int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
             fdc_send_data(2); // all floppies use 512 bytes per sector
             fdc_send_data(sector_e); // what sector to stop reading
             fdc_send_data(0x1B); // GAP1 default size
-            fdc_send_command(0xff); // all floppies use 512 bytes per sector
+            fdc_send_data(0xff); // all floppies use 512 bytes per sector
 
-            for (int i = next_i; i < next_i + 512 * (sector_e - sector_s + 1); i++) {
+            u32 bytes = 512 * (sector_e - sector_s + 1);
+
+            for (int i = next_i; i < next_i + bytes; i++) {
                 while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
 
-                ((u8 *)buffer)[i] = (u8)fdc_read_data();
+                ((u8 *)buffer)[i] = fdc_read_data();
             }
 
-            next_i += 512 * (sector_e - sector_s + 1);
+            next_i += bytes;
 
             fdc_read_data(); // st0
             fdc_read_data(); // st1
@@ -300,38 +302,64 @@ int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
 }
 
 int fdc_write_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
+    if (count == 0) return 1;
+    if (lba >= device->sector_count) return 2;
+    if (count > device->sector_count - lba) return 3;
+
+    FDCDriverData *data = device->driver_data;
+
+    fdc_drive_select(data->drive_num);
+    fdc_drive_motor_toggle();
+
+    u16 lba_end = lba + count - 1;
+
     u16 cyl, head, sector;
+    u16 cyl_end, head_end, sector_end;
     lba_2_chs(lba, &cyl, &head, &sector);
+    lba_2_chs(lba_end, &cyl_end, &head_end, &sector_end);
 
-    // TODO make this function do an arbitrary number of sectors with count field
+    int next_i = 0;
 
-    fdc_send_command((1 << 7) | (1 << 6) | READ_DATA);
+    for (u16 c = cyl; c <= cyl_end; c++) {
+        u16 head_s = c == cyl ? head : 0;
+        u16 head_e = c == cyl_end ? head_end : 1;
 
-    u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
-    u8 drive = dor & 0x3;
+        for (u16 h = head_s; h <= head_e; h++) {
+            fdc_send_command((0 << 7) | (1 << 6) | WRITE_DATA);
 
-    fdc_send_data((head << 2) | drive);
-    fdc_send_data(cyl);
-    fdc_send_data(head);
-    fdc_send_data(sector);
-    fdc_send_data(2); // all floppies use 512 bytes per sector
-    fdc_send_data(sector); // currently set to read just 1 sector
-    fdc_send_data(0x1B); // GAP1 default size
-    fdc_send_command(0xff); // all floppies use 512 bytes per sector
+            u16 sector_s = (c == cyl && h == head) ? sector : 1;
+            u16 sector_e = (c == cyl_end && h == head_end) ? sector_end : 18;
 
-    for (int i = 0; i < 512; i++) {
-        while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
+            fdc_send_data((h << 2) | data->drive_num);
+            fdc_send_data(c);
+            fdc_send_data(h);
+            fdc_send_data(sector_s);
+            fdc_send_data(2); // all floppies use 512 bytes per sector
+            fdc_send_data(sector_e); // what sector to stop reading
+            fdc_send_data(0x1B); // GAP1 default size
+            fdc_send_data(0xff); // all floppies use 512 bytes per sector
 
-        fdc_send_data(((u8 *)buffer)[i]);
+            u32 bytes = 512 * (sector_e - sector_s + 1);
+
+            for (int i = next_i; i < next_i + bytes; i++) {
+                while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xA0) {}
+
+                fdc_send_data(((u8 *)buffer)[i]);
+            }
+
+            next_i += bytes;
+
+            fdc_read_data(); // st0
+            fdc_read_data(); // st1
+            fdc_read_data(); // st2
+            fdc_read_data(); // cylinder number
+            fdc_read_data(); // ending head number
+            fdc_read_data(); // ending sector
+            fdc_read_data(); // sector size which will always be 2
+        }
     }
 
-    fdc_read_data(); // st0
-    fdc_read_data(); // st1
-    fdc_read_data(); // st2
-    fdc_read_data(); // cylinder number
-    fdc_read_data(); // ending head number
-    fdc_read_data(); // ending sector
-    fdc_read_data(); // sector size which will always be 2
+    fdc_drive_motor_toggle();
 
     return 0;
 }
