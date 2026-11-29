@@ -5,6 +5,7 @@
 #include "headers/idt.h"
 #include "headers/fdc.h"
 #include "headers/block_device.h"
+#include "headers/fat12.h"
 #include "headers/elf_parser.h"
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) __attribute__((section(".kernel")));
@@ -82,11 +83,22 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     init_block_device_interface();
 
     BlockDevice floppy_disk = {
-        .read_sector = fdc_read_sector,
+        .read_sector = fdc_read_sector, // TODO these are not technically compatible with the functions the BlockDevice struct expects so time to do that
         .write_sector = fdc_write_sector,
     };
 
     register_block_device(&floppy_disk);
+
+    u8 buffer[512 * 32];
+
+    fdc_read_sector(&floppy_disk, 0, 32, buffer);
+
+    // FAT12Volume drive = {
+    //     .device = get_block_device(0),
+    //     .path = "/"
+    // };
+
+    // drive.device->read_sector(drive.device, 0, 1, );
 
     while (1) {
         __asm__ volatile ("hlt");
