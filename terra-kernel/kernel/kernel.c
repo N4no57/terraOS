@@ -76,7 +76,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     enable_syscall();
     syscall_stack = ((u64)(alloc_page() + PAGE_SIZE) & -16); // allocate a page for the syscall stack
 
-    // file system testing
+    //! Everything below this line is TESTING ONLY and not actual kernel bs
 
     fdc_init();
 
@@ -102,10 +102,9 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     register_block_device(&floppy_disk);
 
-    FAT12Volume drive = {
-        .device = get_block_device(0),
-        .path = "/"
-    };
+    FAT12Volume drive;
+
+    fat12_mount(&drive, get_block_device(0));
 
     while (1) {
         __asm__ volatile ("hlt");
