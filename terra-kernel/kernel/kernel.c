@@ -82,23 +82,30 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     init_block_device_interface();
 
-    BlockDevice floppy_disk = {
-        .read_sector = fdc_read_sector, // TODO these are not technically compatible with the functions the BlockDevice struct expects so time to do that
-        .write_sector = fdc_write_sector,
+    FDCDriverData test_fdc_data = {
+        .drive_num = 0
     };
+
+    BlockDevice floppy_disk = {
+        .read_sector = fdc_read_sector,
+        .write_sector = fdc_write_sector,
+        .driver_data = &test_fdc_data,
+        .sector_size = 512,
+        .sector_count = 5
+    };
+
+    u8 boot_sector[512];
+
+    fdc_read_sector(&floppy_disk, 0, 1, boot_sector);
+
+    floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
 
     register_block_device(&floppy_disk);
 
-    u8 buffer[512 * 32];
-
-    fdc_read_sector(&floppy_disk, 0, 32, buffer);
-
-    // FAT12Volume drive = {
-    //     .device = get_block_device(0),
-    //     .path = "/"
-    // };
-
-    // drive.device->read_sector(drive.device, 0, 1, );
+    FAT12Volume drive = {
+        .device = get_block_device(0),
+        .path = "/"
+    };
 
     while (1) {
         __asm__ volatile ("hlt");
