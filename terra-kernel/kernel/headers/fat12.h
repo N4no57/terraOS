@@ -7,17 +7,13 @@
 #define MAX_PATH 256
 
 typedef struct {
-    u16 bytes_per_sector; // Bytes per sector (usually 512)
     u8 sectors_per_cluster; // Sectors per cluster
     u16 reserved_sectors; // Reserved sectors before FAT
     u8 num_fats; // Number of FAT tables (usually 2)
     u16 root_entry_count; // Number of root directory entries
     u8 media_descriptor; // Media descriptor type
     u16 sectors_per_fat; // Sectors per FAT table
-    u16 sectors_per_track; // Sectors per track (for CHS addressing)
-    u16 num_heads; // Number of heads (for CHS addressing)
     u32 hidden_sectors; // Hidden sectors before the partition
-    u32 sector_count; // Total number of sectors
 } fat12_header_t;
 
 typedef struct __attribute__((packed)) {
@@ -59,5 +55,7 @@ typedef struct {
 
     BlockDevice *device;
 } FAT12Volume;
+
+int fat12_mount(FAT12Volume *volume, BlockDevice *device);
 
 #endif // FAT12_H
