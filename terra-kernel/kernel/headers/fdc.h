@@ -1,13 +1,15 @@
 #ifndef FDC_H
 #define FDC_H
 
+#include "block_device.h"
+
 int fdc_init();
 int fdc_reset();
 
-void fdc_drive_motor(u8 drive);
+void fdc_drive_motor_toggle();
 void fdc_drive_select(u8 drive);
 
-void fdc_read_sector(u32 lba, u8 *buffer);
-void fdc_write_sector(u32 lba, u8 *buffer);
+int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer);
+int fdc_write_sector(BlockDevice *device, u32 lba, u32 count, void *buffer);
 
 #endif
