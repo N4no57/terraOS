@@ -106,6 +106,14 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     fat12_mount(&drive, get_block_device(0));
 
+    u16 *cluster_chain;
+    u32 length;
+
+    allocate_cluster_chain(&drive, &cluster_chain, &length, 5);
+    u32 start_cluster = cluster_chain[0];
+    kfree(cluster_chain);
+    get_cluster_chain(&drive, &cluster_chain, &length, start_cluster);
+
     while (1) {
         __asm__ volatile ("hlt");
     }

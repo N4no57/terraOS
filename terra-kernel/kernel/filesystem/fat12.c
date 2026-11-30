@@ -40,7 +40,7 @@ u32 cluster_to_sector(FAT12Volume *volume, u32 cluster) {
     u32 first_data_sector = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat + root_dir_sectors;
     u32 first_sector_of_cluster = first_data_sector + (cluster - 2) * volume->metadata.sectors_per_cluster;
 
-    return first_data_sector;
+    return first_sector_of_cluster;
 }
 
 u32 sector_to_cluster(FAT12Volume *volume, u32 sector) {
@@ -49,6 +49,46 @@ u32 sector_to_cluster(FAT12Volume *volume, u32 sector) {
     u32 cluster = (sector - first_data_sector) / volume->metadata.sectors_per_cluster + 2;
 
     return cluster;
+}
+
+u16 get12(const u8 *data, size_t x) {
+    size_t bitOffset = x * 12;
+    size_t byteIndex = bitOffset / 8;
+    size_t shift = bitOffset % 8;
+
+    uint32_t value =
+        ((uint32_t)data[byteIndex] << 16) |
+        ((uint32_t)data[byteIndex + 1] << 8) |
+        ((uint32_t)data[byteIndex + 2]);
+
+    value >>= (12 - shift);
+
+    return value & 0xFFF;
+}
+
+void write12(u8 *data, size_t x, u16 value) {
+    u32 offset = x + (x / 2);
+
+    value &= 0x0FFF;
+
+    if (x & 1)
+    {
+        // Odd cluster
+        data[offset] =
+            (data[offset] & 0x0F) |
+            ((value << 4) & 0xF0);
+
+        data[offset + 1] = value >> 4;
+    }
+    else
+    {
+        // Even cluster
+        data[offset] = value & 0xFF;
+
+        data[offset + 1] =
+            (data[offset + 1] & 0xF0) |
+            ((value >> 8) & 0x0F);
+    }
 }
 
 int load_fat(FAT12Volume *volume, u8 *FAT) {
@@ -73,17 +113,92 @@ int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32
     u32 capacity = 8;
     *cluster_chain = kalloc(capacity);
 
-    u32 current = start_cluster;
+    if (!(*cluster_chain)) return -1;
 
-    
+    u16 current = start_cluster;
+
+    while (current != 0xFFF) {
+        if (*length >= capacity) {
+            capacity *= 2;
+            u16 *temp = krealloc(*cluster_chain, capacity);
+        
+            if (!temp) return -1;
+            *cluster_chain = temp;
+        }
+
+        (*cluster_chain)[(*length)++] = current;
+        current = get12(FAT, current);
+    }
+
+    kfree(FAT);
+
+    return 0;
 }
 
-int allocate_cluster_chain() {
+int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 count) {
+    u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
+    load_fat(volume, FAT);
+
+    *length = 0;
+    u32 capacity = 8;
+    *cluster_chain = kalloc(capacity);
+
+    u32 fat_index = 0;
+    u32 n = count;
+    while (n > 0 && fat_index < volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8)) {
+        if (get12(FAT, fat_index) == 0x000 && get12(FAT, fat_index) != 0xFF0) {
+            if (*length >= capacity) {
+                capacity *= 2;
+                u16 *temp = krealloc(*cluster_chain, capacity);
+            
+                if (!temp) return -1;
+                *cluster_chain = temp;
+            }
+
+            (*cluster_chain)[(*length)++] = fat_index & 0xFFF;
+            n -= 1;
+        }
+
+        fat_index += 1;
+    }
+
+    if (n > 0) {
+        return -1; // Not enough memory
+    }
+
+    for (int i = 0; i < *length; i++) {
+        write12(FAT, (*cluster_chain)[i], (*cluster_chain)[i + 1]);
+    }
+
+    write12(FAT, (*cluster_chain)[(*length)-1], 0xFFF); // EOF
+
+    save_fat(volume, FAT);
+
+    kfree(FAT);
+
+    return 0;
 }
 
-int free_cluster_chain() {
+int free_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 start_cluster) {
+    u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
+    load_fat(volume, FAT);
+
+    u16 current = start_cluster;
+    while (current != 0xFFF) {
+        u16 next_cluster = get12(FAT, current);
+        write12(FAT, current, 0);
+        if (next_cluster == 0xFFF) break;
+        
+        current = next_cluster;
+    }
+
+    save_fat(volume, FAT);
+
+    kfree(FAT);
+
+    return 0;
 }
 
 void short_name_to_long_name(char name[8], char ext[3], char long_name[13*2]) {
