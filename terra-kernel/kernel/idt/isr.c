@@ -65,14 +65,20 @@ void isr_handler(u64 int_no) {
 }
 
 void irq_handler(u64 int_no) {
-    if (int_no == 33) {
+    u8 irq_no = int_no - 32;
+
+    if (irq_no == 0x01) {
         // Keyboard interrupt - read scancode and pass to keyboard driver
         u8 scancode;
         __asm__ volatile ("inb %1, %0" : "=a"(scancode) : "Nd"((u16)0x60));
     }
 
+    if (irq_no == 0x06) {
+        // FDC interrupt - handle floppy disk operations
+    }
+
     // Send End of Interrupt (EOI) to PIC
-    if (int_no >= 40) {
+    if (int_no >= 0x28) {
         __asm__ volatile ("outb %0, %1" : : "a"((u8)0x20), "Nd"((u16)0xA0));
     }
     __asm__ volatile ("outb %0, %1" : : "a"((u8)0x20), "Nd"((u16)0x20));

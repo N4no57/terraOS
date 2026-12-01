@@ -40,6 +40,7 @@ extern void isr30(void);
 extern void isr31(void);
 extern void irq0(void);
 extern void irq1(void);
+extern void irq6(void);
 
 void idt_set_gate(int n, u64 handler) {
     idt[n].offset_low = handler & 0xFFFF;
@@ -54,24 +55,24 @@ void idt_set_gate(int n, u64 handler) {
 // Remap PIC to avoid conflicts with CPU exceptions
 static void pic_remap(void) {
     // ICW1: Start initialization
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x11), "Nd"((u16)0x20));
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x11), "Nd"((u16)0xA0));
+    outb(0x20, 0x11);
+    outb(0xA0, 0x11);
 
     // ICW2: Vector offsets (IRQ 0-7 -> INT 32-39, IRQ 8-15 -> INT 40-47)
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x20), "Nd"((u16)0x21));
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x28), "Nd"((u16)0xA1));
+    outb(0x21, 0x20);
+    outb(0xA1, 0x28);
 
     // ICW3: PIC cascading
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x04), "Nd"((u16)0x21));
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x02), "Nd"((u16)0xA1));
+    outb(0x21, 0x04);
+    outb(0xA1, 0x02);
 
     // ICW4: 8086 mode
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x01), "Nd"((u16)0x21));
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0x01), "Nd"((u16)0xA1));
+    outb(0x21, 0x01);
+    outb(0xA1, 0x01);
 
-    // Mask all interrupts except IRQ1 (keyboard)
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0xFD), "Nd"((u16)0x21));
-    __asm__ volatile ("outb %0, %1" : : "a"((u8)0xFF), "Nd"((u16)0xA1));
+    // Mask all interrupts except IRQ1 (keyboard) and IRQ6 (floppy disk controller)
+    outb(0x21, 0xBD);
+    outb(0xA1, 0xFF);
 }
 
 void idt_init(void) {
@@ -115,6 +116,8 @@ void idt_init(void) {
     // Set up IRQ handlers (32+)
     idt_set_gate(32, (u64)irq0);  // Timer
     idt_set_gate(33, (u64)irq1);  // Keyboard
+    idt_set_gate(38, (u64)irq6);  // Floppy Disk Controller
+
 
     // Load IDT
     idtp.limit = sizeof(idt) - 1;
