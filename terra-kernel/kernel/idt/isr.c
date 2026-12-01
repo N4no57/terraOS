@@ -1,4 +1,5 @@
 #include "../headers/isr.h"
+#include "../headers/fdc.h"
 
 // Video memory for debug output
 static volatile unsigned short *video = (volatile unsigned short *)(0xFFFFFFFF80000000 + 0xB8000);
@@ -75,6 +76,7 @@ void irq_handler(u64 int_no) {
 
     if (irq_no == 0x06) {
         // FDC interrupt - handle floppy disk operations
+        fdc_irq_handler();
     }
 
     // Send End of Interrupt (EOI) to PIC
