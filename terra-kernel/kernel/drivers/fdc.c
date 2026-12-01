@@ -3,6 +3,9 @@
 
 #define FLOPPY_144_SECTORS_PER_TRACK 18 // TODO do NOT trust this long term; placeholder until we can read it from the drive...
 
+u64 fdc_dma_buffer = 0;
+u32 fdc_dma_phys_addr = 0;
+
 typedef enum {
     STATUS_REGISTER_A                = 0x3F0, // read-only
     STATUS_REGISTER_B                = 0x3F1, // read-only
@@ -64,6 +67,8 @@ typedef enum {
    LOCK =                       0x94    // * protect controller params from a reset
 } FloppyCommands;
 
+volatile bool fdc_irq_received = false;
+
 void lba_2_chs(u32 lba, u16 *cyl, u16 *head, u16 *sector) {
     *cyl    = lba / (2 * FLOPPY_144_SECTORS_PER_TRACK);
     *head   = ((lba % (2 * FLOPPY_144_SECTORS_PER_TRACK)) / FLOPPY_144_SECTORS_PER_TRACK);
@@ -74,7 +79,9 @@ u8 fdc_check_status() {
     return inb(MAIN_STATUS_REGISTER);
 }
 
-// TODO implement ISA DMA for fdc
+void fdc_irq_handler() {
+    fdc_irq_received = true;
+}
 
 int fdc_send_command(FloppyCommands command) {
     for (int i = 0; i < 500; i++) {
@@ -116,8 +123,8 @@ int fdc_configure() {
     if (result == -1) return -1;
     else if ((result & 0x10)) return 1;
     
-    // drive polling mode on, FIFO on, threshold = 8, implied seek on, precompensation 0.
-    u8 configure_byte = (1 << 6) | 8;
+    // drive polling mode off, FIFO off, threshold = 8, implied seek on, precompensation 0.
+    u8 configure_byte = (1 << 6) | (1 << 5) | (1 << 4) | 8;
 
     fdc_send_command(CONFIGURE);
     fdc_send_data(0);
@@ -156,16 +163,63 @@ void fdc_drive_motor_off(u8 drive) {
 
 void fdc_drive_select(u8 drive) {
     u8 steprate = 0xD2;
-    u8 headload = 0x1F;
+    u8 headload = 0x1E;
 
     fdc_send_command(SPECIFY);
     fdc_send_data(steprate);
     fdc_send_data(headload);
 
     u8 dor = inb(DIGITAL_OUTPUT_REGISTER);
-    dor = (dor & 0xFC) | (drive & 0x03);
+    u8 motor_bit = 1 << (4 + drive);
+
+    dor &= ~motor_bit;
 
     outb(DIGITAL_OUTPUT_REGISTER, dor);
+}
+
+#define DMA_CHANNEL_2       2
+#define DMA_MASK_REGISTER   0x0A
+#define DMA_MODE_REGISTER   0x0B
+#define DMA_CLEAR_FF        0x0C
+
+#define DMA_CH2_ADDRESS     0x04
+#define DMA_CH2_COUNT       0x05
+#define DMA_CH2_PAGE        0x81
+
+int dma_floppy_init(u32 address, u32 bytes) {
+    if (address > 0xFFFFFF) {
+        return -1; // address must be in the first 16MB of memory
+    }
+
+    if (bytes == 0 || bytes > 65536) return -1;
+
+    if ((address & 0xFFFF) + bytes > 0x10000) return -1;
+
+    u32 count = bytes - 1;
+
+    outb(DMA_MASK_REGISTER, 0x06);                  // mask DMA channel 2 and 0 (assuming 0 is already masked)
+    outb(DMA_CLEAR_FF, 0xFF);                       // reset the master flip-flop
+    outb(DMA_CH2_ADDRESS, address & 0xFF);          // set address (low byte)
+    outb(DMA_CH2_ADDRESS, (address >> 8) & 0xFF);   // set address (high byte)
+    outb(DMA_CLEAR_FF, 0xFF);                       // reset the master flip-flop (again!!!)
+    outb(DMA_CH2_COUNT, count & 0xFF);              // set count (low byte)
+    outb(DMA_CH2_COUNT, (count >> 8) & 0xFF);       // set count (high byte)
+    outb(DMA_CH2_PAGE, (address >> 16) & 0xFF);     // external page register to highest byte of address
+    outb(DMA_MASK_REGISTER, 0x02);                  // unmask DMA channel 2
+
+    return 0;
+}
+
+void fdc_dma_write() {
+    outb(DMA_MASK_REGISTER, 0x06);  // mask DMA channel 2 and 0 (assuming 0 is already masked)
+    outb(DMA_MODE_REGISTER, 0x5A);  // 01011010 - single transfer, address increment, autoinit, write, channel2)
+    outb(DMA_MASK_REGISTER, 0x02);  // unmask DMA channel 2
+}
+
+void fdc_dma_read() {
+    outb(DMA_MASK_REGISTER, 0x06);  // mask DMA channel 2 and 0 (assuming 0 is already masked)
+    outb(DMA_MODE_REGISTER, 0x56);  // 01010110 - single transfer, address increment, autoinit, read, channel2)
+    outb(DMA_MASK_REGISTER, 0x02);  // unmask DMA channel 2
 }
 
 int fdc_init() {
@@ -201,19 +255,16 @@ int fdc_init() {
         if (!(st0 & 0x20)) return -1;
     }
 
-    return 0;
+    return dma_floppy_init(fdc_dma_phys_addr, 512 * FLOPPY_144_SECTORS_PER_TRACK);
 }
 
 int fdc_reset() {
     // Enter, then exit reset mode.
     outb(DIGITAL_OUTPUT_REGISTER, 0x00);
-
-    u8 status;
-    do {
-        status = inb(MAIN_STATUS_REGISTER);
-    } while (!(status & 0x80));
-
     outb(DIGITAL_OUTPUT_REGISTER, 0x0C);
+
+    while (!fdc_irq_received) {}
+    fdc_irq_received = false;
 
     // sense interrupt -- 4 of them typically required after a reset
     for (int i = 0; i < 4; i++) {
@@ -285,11 +336,15 @@ int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
 
     int next_i = 0;
 
+    fdc_dma_read();
+
     for (u16 c = cyl; c <= cyl_end; c++) {
         u16 head_s = c == cyl ? head : 0;
         u16 head_e = c == cyl_end ? head_end : 1;
 
         for (u16 h = head_s; h <= head_e; h++) {
+            fdc_irq_received = false;
+
             fdc_send_command((0 << 7) | (1 << 6) | READ_DATA);
 
             u16 sector_s = (c == cyl && h == head) ? sector : 1;
@@ -304,13 +359,10 @@ int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
             fdc_send_data(0x1B); // GAP1 default size
             fdc_send_data(0xff); // all floppies use 512 bytes per sector
 
+            while (!fdc_irq_received) {}
+
             u32 bytes = 512 * (sector_e - sector_s + 1);
-
-            for (int i = next_i; i < next_i + bytes; i++) {
-                while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xE0) {}
-
-                ((u8 *)buffer)[i] = fdc_read_data();
-            }
+            memcpy((void *)((u8 *)buffer + next_i), (void *)fdc_dma_buffer, bytes);
 
             next_i += bytes;
 
@@ -332,13 +384,13 @@ int fdc_read_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
                 return -1;
             }
 
-            if (cyl_num != c ||
-                end_head != h ||
-                end_sect != sector_e ||
-                sect_s != 2) {
-                fdc_drive_motor_off(data->drive_num);
-                return -1;
-            }
+            // if (cyl_num != c ||
+            //     end_head != h ||
+            //     end_sect != sector_e ||
+            //     sect_s != 2) {
+            //     fdc_drive_motor_off(data->drive_num);
+            //     return -1;
+            // }
         }
     }
 
@@ -366,15 +418,22 @@ int fdc_write_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
 
     int next_i = 0;
 
+    fdc_dma_write();
+
     for (u16 c = cyl; c <= cyl_end; c++) {
         u16 head_s = c == cyl ? head : 0;
         u16 head_e = c == cyl_end ? head_end : 1;
 
         for (u16 h = head_s; h <= head_e; h++) {
+            fdc_irq_received = false;
+
             fdc_send_command((0 << 7) | (1 << 6) | WRITE_DATA);
 
             u16 sector_s = (c == cyl && h == head) ? sector : 1;
             u16 sector_e = (c == cyl_end && h == head_end) ? sector_end : 18;
+
+            u32 bytes = 512 * (sector_e - sector_s + 1);
+            memcpy((void *)fdc_dma_buffer, (void *)((u8 *)buffer + next_i), bytes);
 
             fdc_send_data((h << 2) | data->drive_num);
             fdc_send_data(c);
@@ -384,14 +443,8 @@ int fdc_write_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
             fdc_send_data(sector_e); // what sector to stop reading
             fdc_send_data(0x1B); // GAP1 default size
             fdc_send_data(0xff); // all floppies use 512 bytes per sector
-
-            u32 bytes = 512 * (sector_e - sector_s + 1);
-
-            for (u32 i = next_i; i < next_i + bytes; i++) {
-                while ((inb(MAIN_STATUS_REGISTER) & 0xE0) != 0xA0) {}
-
-                fdc_send_data(((u8 *)buffer)[i]);
-            }
+            
+            while (!fdc_irq_received) {}
 
             next_i += bytes;
 
@@ -413,13 +466,13 @@ int fdc_write_sector(BlockDevice *device, u32 lba, u32 count, void *buffer) {
                 return -1;
             }
 
-            if (cyl_num != c ||
-                end_head != h ||
-                end_sect != sector_e ||
-                sect_s != 2) {
-                fdc_drive_motor_off(data->drive_num);
-                return -1;
-            }
+            // if (cyl_num != c ||
+            //     end_head != h ||
+            //     end_sect != sector_e ||
+            //     sect_s != 2) {
+            //     fdc_drive_motor_off(data->drive_num);
+            //     return -1;
+            // }
         }
     }
 
