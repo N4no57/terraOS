@@ -50,7 +50,7 @@ typedef struct __attribute__((packed)) {
 typedef struct {
     fat12_header_t metadata;
 
-    u32 cwd;
+    u32 cwd; // this is in sectors
     char path[MAX_PATH];
 
     BlockDevice *device;
@@ -58,8 +58,10 @@ typedef struct {
 
 int fat12_mount(FAT12Volume *volume, BlockDevice *device);
 
-int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 start_cluster);
-int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 count);
-int free_cluster_chain(FAT12Volume *volume, u32 start_cluster);
+int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 size);
+int delete_entry(FAT12Volume *volume, char name[8], char ext[3]);
+
+int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 *size);
+int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 size);
 
 #endif // FAT12_H

@@ -31,13 +31,8 @@ extern u64 syscall_stack;
 
 u64 syscall_stack = 0;
 
-u64 guh = 0;
-
 extern u8 __bss_start[];
 extern u8 __bss_end[];
-
-// FFFFFFFF80013C40
-// FFFFFFFF80014CCA
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     memset(
@@ -45,12 +40,18 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
         0,
         (u64)__bss_end - (u64)__bss_start
     );
+
+    // kernel.bin technically ends at the end of the BSS section as per the linker
+    // so the memory pool can start at the nearest page aligned address "up"
+
+    next_free = ((u64)__bss_end + PAGE_SIZE) & (-4096);
     
     // init IDT. Doing it first is for reasons unbeknownst to man
     idt_init();
     sse_init();
 
-    alloc_page(); // allocate the first page as this is where the stack lives, bootloader took care of setting it already
+    alloc_page(); // allocate the first two pages as this is where the stack lives, bootloader took care of setting it already
+    alloc_page();
 
     u64 mmap_size = sizeof(bios_mmap_entry) * mmap_count;
     u64 page_count = (mmap_size + 4096 - 1) / 4096;
@@ -66,8 +67,15 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     finish_tss_setup();
     
     // allocate buffer for floppy disk read/write operations
+    // has to be withing a 64 KiB boundary
+    if (((next_free & 0xFFFF) + PAGE_SIZE * 3) > 0x10000) {
+        while (true) {
+            __asm__ volatile ("hlt");
+        }
+    }
+
     void *floppy_buffer = alloc_page();
-    alloc_page(); 
+    alloc_page();
     alloc_page(); // three pages for the full 18 * 512 byte size of a track
 
     heap_start = alloc_page();
@@ -114,22 +122,8 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     fat12_mount(&drive, get_block_device(0));
 
-    u16 *cluster_chain;
-    u32 length;
+    // load user elf file
 
-    allocate_cluster_chain(&drive, &cluster_chain, &length, 5);
-    u32 start_cluster = cluster_chain[0];
-    kfree(cluster_chain);
-    get_cluster_chain(&drive, &cluster_chain, &length, start_cluster);
-    
-    kfree(cluster_chain);
-    free_cluster_chain(&drive, start_cluster);
-
-    while (1) {
-        __asm__ volatile ("hlt");
-    }
-
-    // TODO move this to dedicated file implementation
 
     struct task user_program = {0};
     user_program.pid = 1;
@@ -145,7 +139,11 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
         : "r"((void *)get_physical_address((page_table_t){pml4t, true}, (u64)user_program.pml4t))
     );
 
-    // load_elf(user_program, (void *)user_program_elf);
+    load_elf(user_program, (void *)user_program_elf);
+
+    while (1) {
+        __asm__ volatile ("hlt");
+    }
 }
 
 void sse_init() {
