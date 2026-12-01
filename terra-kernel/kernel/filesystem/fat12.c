@@ -51,45 +51,27 @@ u32 sector_to_cluster(FAT12Volume *volume, u32 sector) {
     return cluster;
 }
 
-u16 get12(const u8 *data, size_t x) {
-    size_t bitOffset = x * 12;
-    size_t byteIndex = bitOffset / 8;
-    size_t shift = bitOffset % 8;
+u16 fat12_read(const u8 *fat, u16 cluster) {
+    size_t offset = cluster + cluster / 2;
 
-    uint32_t value =
-        ((uint32_t)data[byteIndex] << 16) |
-        ((uint32_t)data[byteIndex + 1] << 8) |
-        ((uint32_t)data[byteIndex + 2]);
+    if (cluster & 1)
+        return ((fat[offset] >> 4) | (fat[offset + 1] << 4)) & 0xFFF;
 
-    value >>= (12 - shift);
-
-    return value & 0xFFF;
+    return (fat[offset] | ((fat[offset + 1] & 0x0F) << 8));
 }
 
-void write12(u8 *data, size_t x, u16 value) {
-    u32 offset = x + (x / 2);
+void fat12_write(u8 *fat, u16 cluster, u16 value) {
+    size_t offset = cluster + cluster / 2;
+    value &= 0xFFF;
 
-    value &= 0x0FFF;
-
-    if (x & 1)
-    {
-        // Odd cluster
-        data[offset] =
-            (data[offset] & 0x0F) |
-            ((value << 4) & 0xF0);
-
-        data[offset + 1] = value >> 4;
+    if (cluster & 1) {
+        fat[offset] = (fat[offset] & 0x0F) | ((value & 0x0F) << 4);
+        fat[offset + 1] = (value >> 4) & 0xFF;
+    } else {
+        fat[offset] = value & 0xFF;
+        fat[offset + 1] = (fat[offset + 1] & 0xF0) | ((value >> 8) & 0x0F);
     }
-    else
-    {
-        // Even cluster
-        data[offset] = value & 0xFF;
-
-        data[offset + 1] =
-            (data[offset + 1] & 0xF0) |
-            ((value >> 8) & 0x0F);
-    }
-    }
+}
 
 int load_fat(FAT12Volume *volume, u8 *FAT) {
     // assume FAT array sizing is handled outside of this function
@@ -127,7 +109,7 @@ int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32
         }
 
         (*cluster_chain)[(*length)++] = current;
-        current = get12(FAT, current);
+        current = fat12_read(FAT, current);
     }
 
     kfree(FAT);
@@ -141,21 +123,13 @@ int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length
     load_fat(volume, FAT);
 
     *length = 0;
-    u32 capacity = 8;
-    *cluster_chain = kalloc(capacity);
+    *cluster_chain = kalloc(count * sizeof(u16));
 
     u32 fat_index = 0;
     u32 n = count;
     while (n > 0 && fat_index < volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8)) {
-        if (get12(FAT, fat_index) == 0x000 && get12(FAT, fat_index) != 0xFF0) {
-            if (*length >= capacity) {
-                capacity *= 2;
-                u16 *temp = krealloc(*cluster_chain, capacity);
-            
-                if (!temp) return -1;
-                *cluster_chain = temp;
-            }
-
+        u16 entry = fat12_read(FAT, fat_index);
+        if (entry == 0x000) {
             (*cluster_chain)[(*length)++] = fat_index & 0xFFF;
             n -= 1;
         }
@@ -168,10 +142,10 @@ int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length
     }
 
     for (int i = 0; i < *length; i++) {
-        write12(FAT, (*cluster_chain)[i], (*cluster_chain)[i + 1]);
+        fat12_write(FAT, (*cluster_chain)[i], (*cluster_chain)[i + 1]);
     }
 
-    write12(FAT, (*cluster_chain)[(*length)-1], 0xFFF); // EOF
+    fat12_write(FAT, (*cluster_chain)[(*length)-1], 0xFFF); // EOF
 
     save_fat(volume, FAT);
 
@@ -187,8 +161,8 @@ int free_cluster_chain(FAT12Volume *volume, u32 start_cluster) {
 
     u16 current = start_cluster;
     while (current != 0xFFF) {
-        u16 next_cluster = get12(FAT, current);
-        write12(FAT, current, 0);
+        u16 next_cluster = fat12_read(FAT, current);
+        fat12_write(FAT, current, 0);
         if (next_cluster == 0xFFF) break;
         
         current = next_cluster;
@@ -199,6 +173,38 @@ int free_cluster_chain(FAT12Volume *volume, u32 start_cluster) {
     kfree(FAT);
 
     return 0;
+
+
+}
+
+int extend_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 additional_count) {
+    // needs to take current cluster chain and add more clusters to it
+    u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
+
+    load_fat(volume, FAT);
+
+    u32 old_length = *length;
+    u16 *old_chain = *cluster_chain;
+
+    *length = old_length;
+    *cluster_chain = krealloc(*cluster_chain, (old_length + additional_count) * sizeof(u16));
+
+    u32 fat_index = 0;
+    u32 n = additional_count;
+    while (n > 0 && fat_index < volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8)) {
+        u16 entry = fat12_read(FAT, fat_index);
+        void *test = (void*)((u64)entry);
+        if (entry == 0x000) {
+            (*cluster_chain)[(*length)++] = fat_index & 0xFFF;
+            n -= 1;
+        }
+
+        fat_index += 1;
+    }
+
+    if (n > 0) {
+        return -1; // Not enough memory
+    }
 }
 
 void short_name_to_long_name(char name[8], char ext[3], char long_name[13*2]) {
