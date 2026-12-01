@@ -89,7 +89,7 @@ void write12(u8 *data, size_t x, u16 value) {
             (data[offset + 1] & 0xF0) |
             ((value >> 8) & 0x0F);
     }
-}
+    }
 
 int load_fat(FAT12Volume *volume, u8 *FAT) {
     // assume FAT array sizing is handled outside of this function
@@ -115,7 +115,7 @@ int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32
 
     if (!(*cluster_chain)) return -1;
 
-    u16 current = start_cluster;
+                u16 current = start_cluster;
 
     while (current != 0xFFF) {
         if (*length >= capacity) {
@@ -180,7 +180,7 @@ int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length
     return 0;
 }
 
-int free_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 start_cluster) {
+int free_cluster_chain(FAT12Volume *volume, u32 start_cluster) {
     u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
     load_fat(volume, FAT);

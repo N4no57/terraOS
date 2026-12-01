@@ -60,6 +60,6 @@ int fat12_mount(FAT12Volume *volume, BlockDevice *device);
 
 int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 start_cluster);
 int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 count);
-int free_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 start_cluster);
+int free_cluster_chain(FAT12Volume *volume, u32 start_cluster);
 
 #endif // FAT12_H

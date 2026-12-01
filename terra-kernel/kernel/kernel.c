@@ -113,6 +113,8 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     u32 start_cluster = cluster_chain[0];
     kfree(cluster_chain);
     get_cluster_chain(&drive, &cluster_chain, &length, start_cluster);
+    kfree(cluster_chain);
+    free_cluster_chain(&drive, start_cluster);
 
     while (1) {
         __asm__ volatile ("hlt");
