@@ -64,6 +64,11 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     // relocate GDT address of descriptor to higher half
     relocate_gdt();
     finish_tss_setup();
+    
+    // allocate buffer for floppy disk read/write operations
+    void *floppy_buffer = alloc_page();
+    alloc_page(); 
+    alloc_page(); // three pages for the full 18 * 512 byte size of a track
 
     heap_start = alloc_page();
     for (u8 i = 0; i < 3; i++) {
@@ -77,6 +82,9 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     syscall_stack = ((u64)(alloc_page() + PAGE_SIZE) & -16); // allocate a page for the syscall stack
 
     //! Everything below this line is TESTING ONLY and not actual kernel bs
+
+    fdc_dma_buffer = (u64)floppy_buffer;
+    fdc_dma_phys_addr = (u32)v2p(floppy_buffer);
 
     fdc_init();
 
@@ -113,6 +121,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     u32 start_cluster = cluster_chain[0];
     kfree(cluster_chain);
     get_cluster_chain(&drive, &cluster_chain, &length, start_cluster);
+    
     kfree(cluster_chain);
     free_cluster_chain(&drive, start_cluster);
 
