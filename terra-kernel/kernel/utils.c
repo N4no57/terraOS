@@ -28,6 +28,18 @@ void *memset(void* dest, int c, size_t count) {
     return dest;
 }
 
+int memcmp(const void *s1, const void *s2, size_t n) {
+    const u8 *p1 = (const u8 *)s1;
+    const u8 *p2 = (const u8 *)s2;
+
+    for (size_t i = 0; i < n; i++) {
+        if (p1[i] != p2[i]) {
+            return p1[i] - p2[i];
+        }
+    }
+    return 0;
+}
+
 void panic(const char* message) {
     i32 y = 12;
     for (i32 i = 0; message[i] != '\0'; i++) {
