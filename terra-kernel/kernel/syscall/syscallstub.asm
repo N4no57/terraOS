@@ -15,7 +15,7 @@ syscall_stub:
     mov [user_base], rbp
     mov [user_flags], r11
     mov [user_return_addr], rcx
-    mov rsp, syscall_stack
+    mov rsp, [syscall_stack]
     mov rbp, rsp
 
     sub rsp, 16 ; keep stack 0x10 byte aligned
