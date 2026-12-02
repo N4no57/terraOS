@@ -89,14 +89,14 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     enable_syscall();
     syscall_stack = ((u64)(alloc_page() + PAGE_SIZE) & -16); // allocate a page for the syscall stack
 
-    //! Everything below this line is TESTING ONLY and not actual kernel bs
-
     fdc_dma_buffer = (u64)floppy_buffer;
     fdc_dma_phys_addr = (u32)v2p(floppy_buffer);
 
     fdc_init();
 
     init_block_device_interface();
+
+    //! Everything below this line is TESTING ONLY and not actual kernel bs
 
     FDCDriverData test_fdc_data = {
         .drive_num = 0
