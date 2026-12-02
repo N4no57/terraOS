@@ -14,7 +14,7 @@ void jump_user_mode(u64 user_stack, u64 entry_point) {
         "pushq %[entry]\n\t"    /* user RIP */
         "iretq\n\t"
         :
-        : "g"(USER_DS), "g"(USER_CS), [ustack] "r"(user_stack), [entry] "r"(entry_point)
+        : "g"(USER_DS | 3), "g"(USER_CS | 3), [ustack] "r"(user_stack), [entry] "r"(entry_point)
         : "memory"
     );
 

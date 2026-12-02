@@ -44,7 +44,7 @@ extern void irq6(void);
 
 void idt_set_gate(int n, u64 handler) {
     idt[n].offset_low = handler & 0xFFFF;
-    idt[n].selector = 0x18;  // Kernel code segment
+    idt[n].selector = KERNEL_CS;  // Kernel code segment
     idt[n].ist = 0;
     idt[n].type_attr = 0x8E; // Present, Ring 0, Interrupt Gate
     idt[n].offset_mid = (handler >> 16) & 0xFFFF;
