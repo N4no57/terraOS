@@ -21,6 +21,9 @@ void jump_user_mode(u64 user_stack, u64 entry_point) {
     __builtin_unreachable();
 }
 
+u32 elf_32();
+u32 elf_64();
+
 u32 load_elf(struct task *task, void *elf_data) {
     Elf64_Ehdr *ehdr = (Elf64_Ehdr *)elf_data;
     for (u64 i = 0; i < 4; i++) {
@@ -45,7 +48,7 @@ u32 load_elf(struct task *task, void *elf_data) {
 
             u64 start = (va_start & ~0xFFF);
             u64 end   = ((va_start + mem_size) & ~0xFFF) + PAGE_SIZE;
-            u64 page_count = (end - start) / 4096;
+            u64 page_count = (end - start) / PAGE_SIZE;
             u16 page_flags = 0x5;
             if (flags & PF_W) page_flags |= 0x2;
             for (u64 j = 0; j < page_count; j++) {
