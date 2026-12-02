@@ -35,7 +35,7 @@ syscall_stub:
     mov r11, [user_flags]
     mov rcx, [user_return_addr]
 
-    sysret
+    o64 sysret
 
 user_stack:
     dq 0
