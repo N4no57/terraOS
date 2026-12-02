@@ -79,7 +79,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     alloc_page(); // three pages for the full 18 * 512 byte size of a track
 
     heap_start = alloc_page();
-    for (u8 i = 0; i < 3; i++) {
+    for (u8 i = 0; i < 3 + 0x20; i++) {
         heap_end = alloc_page() + PAGE_SIZE;
     }
     heap_init();
