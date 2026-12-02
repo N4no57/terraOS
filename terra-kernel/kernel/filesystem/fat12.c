@@ -26,6 +26,8 @@ typedef struct {
     u32 consecutive_count;
 } cluster_chain_item;
 
+
+// helper functions
 u32 cluster_to_sector(FAT12Volume *volume, u32 cluster) {
     u32 root_dir_sectors  = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
     u32 first_data_sector = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat + root_dir_sectors;
@@ -47,31 +49,6 @@ bool root_dir_sector(FAT12Volume *volume, u32 sector) {
     u32 first_data_sector = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat + root_dir_sectors;
 
     return sector < first_data_sector;
-}
-
-int fat12_mount(FAT12Volume *volume, BlockDevice *device) {
-    u8 boot_sector[512];
-
-    if (device->read_sector(device, 0, 1, boot_sector) != 0) {
-        return -1; // Error reading boot sector
-    }
-
-    volume->metadata = (fat12_header_t){
-        .sectors_per_cluster = *(u8 *)(boot_sector + 13),
-        .reserved_sectors = *(u16 *)(boot_sector + 14),
-        .num_fats = *(u8 *)(boot_sector + 16),
-        .root_entry_count = *(u16 *)(boot_sector + 17),
-        .media_descriptor = *(u8 *)(boot_sector + 21),
-        .sectors_per_fat = *(u16 *)(boot_sector + 22),
-        .hidden_sectors = *(u32 *)(boot_sector + 28),
-    };
-
-    volume->device = device;
-
-    memcpy(volume->path, "/", 2);
-    volume->cwd = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat; // root directory
-
-    return 0; // Successfully mounted
 }
 
 u16 fat12_read(const u8 *fat, u16 cluster) {
@@ -105,28 +82,42 @@ int load_fat(FAT12Volume *volume, u8 *FAT) {
 int save_fat(FAT12Volume *volume, u8 *FAT) {
     // assume FAT array sizing is handled outside of this function
 
-    volume->device->write_sector(volume->device, volume->metadata.reserved_sectors, volume->metadata.sectors_per_fat, FAT);
+    int result = volume->device->write_sector(volume->device, volume->metadata.reserved_sectors, volume->metadata.sectors_per_fat, FAT);
+    if (result != 0) return result;
+
     return volume->device->write_sector(volume->device, volume->metadata.reserved_sectors + volume->metadata.sectors_per_fat, volume->metadata.sectors_per_fat, FAT);
 }
 
 int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32 start_cluster) {
     u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
-    load_fat(volume, FAT);
+    int result = load_fat(volume, FAT);
+    if (result != 0) {
+        kfree(FAT);
+        return -1;
+    }
 
     *length = 0;
     u32 capacity = 8;
     *cluster_chain = kalloc(capacity * sizeof(u16));
+    if (!(*cluster_chain)) {
+        kfree(FAT);
+        return -1;
+    }
 
-    if (!(*cluster_chain)) return -1;
     u16 current = start_cluster;
 
     while (current != 0xFFF) {
         if (*length >= capacity) {
             capacity *= 2;
             u16 *temp = krealloc(*cluster_chain, capacity * sizeof(u16));
-        
-            if (!temp) return -1;
+            if (!temp) {
+                kfree(FAT);
+                kfree(*cluster_chain);
+                *cluster_chain = NULL;
+                return -1;
+            }
+
             *cluster_chain = temp;
         }
 
@@ -142,10 +133,19 @@ int get_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, u32
 int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 count) {
     u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
-    load_fat(volume, FAT);
+    int result = load_fat(volume, FAT);
+    if (result != 0) {
+        kfree(FAT);
+        return -1;
+    }
 
     u32 length = 0;
     *cluster_chain = kalloc(count * sizeof(u16));
+    if (!(*cluster_chain)) {
+        kfree(FAT);
+        *cluster_chain = NULL;
+        return -1;
+    }
 
     u32 fat_index = 0;
     u32 n = count;
@@ -160,7 +160,10 @@ int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 count) 
     }
 
     if (n > 0) {
-        return -1; // Not enough memory
+        kfree(FAT);
+        kfree(*cluster_chain);
+        *cluster_chain = NULL;
+        return -4; // Not enough memory
     }
 
     for (int i = 0; i < count-1; i++) {
@@ -169,10 +172,14 @@ int allocate_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 count) 
 
     fat12_write(FAT, (*cluster_chain)[count-1], 0xFFF); // EOF
 
-    save_fat(volume, FAT);
+    result = save_fat(volume, FAT);
+    if (result != 0) {
+        kfree(*cluster_chain);
+        *cluster_chain = NULL;
+        result = -1;
+    }
 
     kfree(FAT);
-
     return 0;
 }
 
@@ -180,13 +187,22 @@ int extend_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, 
     // needs to take current cluster chain and add more clusters to it
     u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
-    load_fat(volume, FAT);
+    int result = load_fat(volume, FAT);
+    if (result != 0) {
+        kfree(FAT);
+        return -1;
+    }
 
     u32 old_length = *length;
     u16 *old_chain = *cluster_chain;
 
     *length = old_length;
     *cluster_chain = krealloc(old_chain, (old_length + additional_count) * sizeof(u16));
+    if (!(*cluster_chain)) {
+        kfree(FAT);
+        *cluster_chain = old_chain;
+        return -1;
+    }
 
     u32 fat_index = 0;
     u32 n = additional_count;
@@ -201,7 +217,10 @@ int extend_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, 
     }
 
     if (n > 0) {
-        return -1; // Not enough memory
+        kfree(FAT);
+        if (*cluster_chain != old_chain) kfree(*cluster_chain);
+        *cluster_chain = old_chain;
+        return -4; // Not enough disk space
     }
 
     for (int i = old_length-1; i < (*length)-1; i++) {
@@ -210,17 +229,27 @@ int extend_cluster_chain(FAT12Volume *volume, u16 **cluster_chain, u32 *length, 
 
     fat12_write(FAT, (*cluster_chain)[(*length)-1], 0xFFF); // EOF
 
-    save_fat(volume, FAT);
+    result = save_fat(volume, FAT);
+    if (result != 0) {
+        if (*cluster_chain != old_chain) kfree(*cluster_chain);
+        *cluster_chain = old_chain;
+        result = -1;
+    }
+
+    if (*cluster_chain != old_chain) kfree(old_chain);
 
     kfree(FAT);
-
-    return 0;
+    return result;
 }
 
 int free_cluster_chain(FAT12Volume *volume, u32 start_cluster) {
     u8 *FAT = kalloc(volume->metadata.sectors_per_fat * volume->device->sector_size * sizeof(u8));
 
-    load_fat(volume, FAT);
+    int result = load_fat(volume, FAT);
+    if (result != 0) {
+        kfree(FAT);
+        return -1;
+    }
 
     u16 current = start_cluster;
     while (current != 0xFFF) {
@@ -231,13 +260,11 @@ int free_cluster_chain(FAT12Volume *volume, u32 start_cluster) {
         current = next_cluster;
     }
 
-    save_fat(volume, FAT);
+    result = save_fat(volume, FAT);
+    if (result != 0) result = -1;
 
     kfree(FAT);
-
-    return 0;
-
-
+    return result;
 }
 
 void short_name_to_long_name(char name[8], char ext[3], char long_name[13*2]) {
@@ -350,7 +377,76 @@ entry_get_t get_entry(FAT12Volume *volume, char name[8], char ext[3]) {
     return (entry_get_t){.valid = false};
 }
 
-int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 size) {
+// void API facing get functions
+int fat12_mount(FAT12Volume *volume, BlockDevice *device) {
+    int result = 0;
+    u8 *boot_sector = kalloc(device->sector_size * sizeof(u8));
+
+    if (device->read_sector(device, 0, 1, boot_sector) != 0) {
+        result = -1;
+        goto cleanup;
+    }
+
+    volume->metadata = (fat12_header_t){
+        .sectors_per_cluster = *(u8 *)(boot_sector + 13),
+        .reserved_sectors = *(u16 *)(boot_sector + 14),
+        .num_fats = *(u8 *)(boot_sector + 16),
+        .root_entry_count = *(u16 *)(boot_sector + 17),
+        .media_descriptor = *(u8 *)(boot_sector + 21),
+        .sectors_per_fat = *(u16 *)(boot_sector + 22),
+        .hidden_sectors = *(u32 *)(boot_sector + 28),
+    };
+
+    volume->device = device;
+
+    memcpy(volume->path, "/", 2);
+    volume->cwd = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat; // root directory
+
+    cleanup:
+    kfree(boot_sector);
+    return result; // Successfully mounted
+}
+
+int fat12_get_entry(FAT12Volume *volume, char name[8], char ext[3], fat12_directory_t *entry) {
+    int result = 0;
+    entry_get_t entry_info = get_entry(volume, name, ext);
+
+    if (!entry_info.valid) return -2;
+
+    if (entry_info.cluster == ROOT_DIR_CLUSTER) {
+        u32 root_dir_sectors = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat;
+        u32 root_dir_size = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
+
+        u8 *root_dir = kalloc(volume->device->sector_size * root_dir_size * sizeof(u8));
+        if (!root_dir) return -1;
+
+        result = volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        if (result != 0) return -1;
+
+        memcpy(entry, &root_dir[entry_info.index * 64], sizeof(fat12_directory_t));
+
+        kfree(root_dir);
+        return 0;
+    }
+
+    u32 sector = cluster_to_sector(volume, entry_info.cluster);
+    u8 *cluster = kalloc(volume->device->sector_size * volume->metadata.sectors_per_cluster);
+    if (!cluster) return -1;
+
+    result = volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    if (result != 0) return -1;
+
+    memcpy(entry, &cluster[entry_info.index * 64], sizeof(fat12_directory_t));
+
+    kfree(cluster);
+    return 0;
+}
+
+int fat12_create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 size) {
+    int result = 0;
+    entry_get_t entry_info = get_entry(volume, name, ext);
+    if (entry_info.valid == true) return -3;
+
     fat12_directory_t entry = generate_entry(name, ext, flags, size);
 
     u32 length = size / (volume->device->sector_size * volume->metadata.sectors_per_cluster) + 1;
@@ -358,7 +454,12 @@ int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 s
 
     {
         // allocate cluster chain for new entry
-        allocate_cluster_chain(volume, &cluster_chain, length);
+        result = allocate_cluster_chain(volume, &cluster_chain, length);
+        if (result != 0) { // TODO ensure that failed cluster allocated leaves cluster_chain parameter to a nullptr
+            if (cluster_chain != NULL) kfree(cluster_chain);
+            return -1;
+        }
+
         u32 start_cluster = cluster_chain[0];
         kfree(cluster_chain);
 
@@ -371,8 +472,13 @@ int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 s
         u32 root_dir_size = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
 
         u8 *root_dir = kalloc(volume->device->sector_size * root_dir_size);
+        if (!root_dir) return -1;
 
-        volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        result = volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        if (result != 0) {
+            kfree(root_dir);
+            return -1;
+        }
 
         for (u32 i = 0; i < root_dir_size * volume->device->sector_size / 64; i++) {
             fat12_directory_t *dir_entry = (fat12_directory_t *)&root_dir[i*64];
@@ -386,7 +492,7 @@ int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 s
         }
 
         kfree(root_dir);
-        return -1;
+        return -4;
     }
 
     get_cluster_chain(volume, &cluster_chain, &length, sector_to_cluster(volume, volume->cwd));
@@ -401,8 +507,11 @@ int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 s
             if (cluster[j*64] == 0 || cluster[j*64] == 0xE5) {
                 memcpy(&cluster[j*64], &entry, sizeof(entry));
 
-                kfree(cluster_chain);
                 int result = volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+                
+                if (result != 0) result = -1;
+                
+                kfree(cluster_chain);
                 kfree(cluster);
                 return result;
             }
@@ -411,54 +520,15 @@ int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 s
 
     kfree(cluster);
     kfree(cluster_chain);
-    return -1;
+    return -4;
 }
 
-int delete_entry(FAT12Volume *volume, char name[8], char ext[3]) {
+int fat12_delete_entry(FAT12Volume *volume, char name[8], char ext[3]) {
+    int result = 0;
     entry_get_t entry_info = get_entry(volume, name, ext);
 
     if (!entry_info.valid) {
-        return -1; // Entry not found
-    }
-
-    if (entry_info.cluster == ROOT_DIR_CLUSTER) {
-        u32 root_dir_sectors = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat;
-        u32 root_dir_size = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
-
-        u8 root_dir[volume->device->sector_size * root_dir_size];
-
-        volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
-
-        fat12_directory_t *entry = (fat12_directory_t *)&root_dir[entry_info.index * 64];
-
-        free_cluster_chain(volume, entry->entry.first_cluster_low | (entry->entry.first_cluster_high << 16));
-
-        entry->entry.filename[0] = 0xE5; // Mark as deleted
-        entry->long_name.order = 0xE5; // Mark long name entry as deleted
-
-        return volume->device->write_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
-    }
-
-    u8 cluster[volume->device->sector_size * volume->metadata.sectors_per_cluster];
-    u32 sector = cluster_to_sector(volume, entry_info.cluster);
-
-    volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
-
-    fat12_directory_t *entry = (fat12_directory_t *)&cluster[entry_info.index * 64];
-
-    free_cluster_chain(volume, entry->entry.first_cluster_low | (entry->entry.first_cluster_high << 16));
-
-    entry->entry.filename[0] = 0xE5; // Mark as deleted
-    entry->long_name.order = 0xE5; // Mark long name entry as deleted
-
-    return volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);;
-}
-
-int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 *size) {
-    entry_get_t entry_info = get_entry(volume, name, ext);
-
-    if (!entry_info.valid) {
-        return -1; // Entry not found
+        return -2; // Entry not found
     }
 
     if (entry_info.cluster == ROOT_DIR_CLUSTER) {
@@ -466,8 +536,83 @@ int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 
         u32 root_dir_size = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
 
         u8 *root_dir = kalloc(volume->device->sector_size * root_dir_size);
+        if (!root_dir) return -1;
 
-        volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        result = volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        if (result != 0) {
+            kfree(root_dir);
+            return -1;
+        }
+
+        fat12_directory_t *entry = (fat12_directory_t *)&root_dir[entry_info.index * 64];
+
+        result = free_cluster_chain(volume, entry->entry.first_cluster_low | (entry->entry.first_cluster_high << 16));
+        if (result != 0 ) {
+            kfree(root_dir);
+            return -1;
+        }
+
+        entry->entry.filename[0] = 0xE5; // Mark as deleted
+        entry->long_name.order = 0xE5; // Mark long name entry as deleted
+
+        result = volume->device->write_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        if (result != 0) result = -1;
+
+        kfree(root_dir);
+        return result;
+    }
+
+    u8 *cluster = kalloc(volume->device->sector_size * volume->metadata.sectors_per_cluster);
+    if (!cluster) return -1;
+
+    u32 sector = cluster_to_sector(volume, entry_info.cluster);
+
+    result = volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    if (result != 0) {
+        kfree(cluster);
+        return -1;
+    }
+
+    fat12_directory_t *entry = (fat12_directory_t *)&cluster[entry_info.index * 64];
+
+    result = free_cluster_chain(volume, entry->entry.first_cluster_low | (entry->entry.first_cluster_high << 16));
+    if (result != 0) {
+        kfree(cluster);
+        return -1;
+    }
+
+    entry->entry.filename[0] = 0xE5; // Mark as deleted
+    entry->long_name.order = 0xE5; // Mark long name entry as deleted
+
+    result = volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    if (result != 0) result = -1;
+
+    kfree(cluster);
+    return result;
+}
+
+// folders don't count as readable/writable but they are "readable"/"writable" through create and delete entry
+int fat12_read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 *size) {
+    int result = 0; // TODO return error if folder
+    *buffer = NULL;
+    entry_get_t entry_info = get_entry(volume, name, ext);
+
+    if (!entry_info.valid) {
+        return -2; // Entry not found
+    }
+
+    if (entry_info.cluster == ROOT_DIR_CLUSTER) {
+        u32 root_dir_sectors = volume->metadata.reserved_sectors + volume->metadata.num_fats * volume->metadata.sectors_per_fat;
+        u32 root_dir_size = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
+
+        u8 *root_dir = kalloc(volume->device->sector_size * root_dir_size);
+        if (!root_dir) return -1;
+
+        result = volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        if (result != 0) {
+            kfree(root_dir);
+            return -1;
+        }
 
         fat12_directory_t *entry = (fat12_directory_t *)&root_dir[entry_info.index * 64];
 
@@ -480,18 +625,31 @@ int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 
         *size = entry->entry.file_size;
         u32 cluster_size = (*size / (volume->device->sector_size * volume->metadata.sectors_per_cluster) + 1);
         *buffer = kalloc(cluster_size * volume->device->sector_size * volume->metadata.sectors_per_cluster * sizeof(u8));
+        if (!buffer) return -1;
 
         u32 length;
-        u16 *cluster_chain;
+        u16 *cluster_chain = NULL;
 
-        get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+        result = get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+        if (result != 0) { // TODO check ts bro
+            if (cluster_chain) kfree(cluster_chain);
+            kfree(*buffer);
+            *buffer = NULL;
+            return -1;
+        }
 
         u32 bytes_read = 0;
 
         for (u32 i = 0; i < length; i++) {
             u32 sector = cluster_to_sector(volume, cluster_chain[i]);
             
-            volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)((*buffer) + bytes_read));
+            result = volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)((*buffer) + bytes_read));
+            if (result != 0) {
+                kfree(cluster_chain);
+                kfree(*buffer);
+                *buffer = NULL;
+                return -1;
+            }
 
             bytes_read += volume->device->sector_size * volume->metadata.sectors_per_cluster;
         }
@@ -502,8 +660,13 @@ int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 
 
     u32 sector = cluster_to_sector(volume, entry_info.cluster);
     u8 *cluster = kalloc(volume->device->sector_size * volume->metadata.sectors_per_cluster);
+    if (!cluster) return -1;
 
-    volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    result = volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    if (result != 0) {
+        kfree(cluster);
+        return -1;
+    }
 
     fat12_directory_t *entry = (fat12_directory_t *)&cluster[entry_info.index * 64];
 
@@ -516,18 +679,29 @@ int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 
     *size = entry->entry.file_size;
     u32 cluster_size = (*size / (volume->device->sector_size * volume->metadata.sectors_per_cluster) + 1);
     *buffer = kalloc(cluster_size * volume->device->sector_size * volume->metadata.sectors_per_cluster * sizeof(u8));
+    if (!buffer) return -1;
 
     u32 length;
-    u16 *cluster_chain;
+    u16 *cluster_chain = NULL;
 
-    get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+    result = get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+    if (result != 0) {
+        if (cluster_chain) kfree(cluster_chain);
+        kfree(*buffer);
+        *buffer = NULL;
+        return -1;
+    }
 
     u32 bytes_read = 0;
 
     for (u32 i = 0; i < length; i++) {
         u32 sector = cluster_to_sector(volume, cluster_chain[i]);
         
-        volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)((*buffer) + bytes_read));
+        result = volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)((*buffer) + bytes_read));
+        if (result != 0) {
+            kfree(cluster);
+            return -1;
+        }
 
         bytes_read += volume->device->sector_size * volume->metadata.sectors_per_cluster;
     }
@@ -536,11 +710,12 @@ int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 
     return 0;
 }
 
-int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 size) {
+int fat12_write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 size) {
+    int result = 0; // TODO return error if folder
     entry_get_t entry_info = get_entry(volume, name, ext);
 
     if (!entry_info.valid) {
-        return -1; // Entry not found
+        return -2; // Entry not found
     }
 
     if (entry_info.cluster == ROOT_DIR_CLUSTER) {
@@ -548,8 +723,15 @@ int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 
         u32 root_dir_size = volume->metadata.root_entry_count * 32 / volume->device->sector_size;
 
         u8 *root_dir = kalloc(volume->device->sector_size * root_dir_size * sizeof(u8));
+        if (!root_dir) {
+            return -1;
+        }
 
-        volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        result = volume->device->read_sector(volume->device, root_dir_sectors, root_dir_size, root_dir);
+        if (result != 0) {
+            kfree(root_dir);
+            return -1;
+        }
 
         fat12_directory_t *entry = (fat12_directory_t *)&root_dir[entry_info.index * 64];
 
@@ -560,24 +742,37 @@ int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 
         data_cluster |= entry->entry.first_cluster_high << 16;
 
         u32 length;
-        u16 *cluster_chain;
+        u16 *cluster_chain = NULL;
 
-        get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+        result = get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+        if (result != 0) {
+            if (cluster_chain) kfree(cluster_chain);
+            return -1;
+        }
 
         u32 old_size = entry->entry.file_size;
 
         u32 old_cluster_size = old_size / (volume->device->sector_size * volume->metadata.sectors_per_cluster) + 1;
         u32 cluster_size = size / (volume->device->sector_size * volume->metadata.sectors_per_cluster) + 1;
 
+        // TODO add a shrinking function so that files don't take unecessary amount of space in storage
         if (cluster_size > old_cluster_size) {
-            extend_cluster_chain(volume, &cluster_chain, &length, cluster_size - old_cluster_size);
+            result = extend_cluster_chain(volume, &cluster_chain, &length, cluster_size - old_cluster_size);
+            if (result != 0) {
+                kfree(cluster_chain);
+                return -1;
+            }
         }
 
         u32 bytes_read = 0;
         for (u32 i = 0; i < cluster_size; i++) {
             u32 sector = cluster_to_sector(volume, cluster_chain[i]);
 
-            volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)(buffer + bytes_read));
+            result = volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)(buffer + bytes_read));
+            if (result != 0) {
+                kfree(cluster_chain);
+                return -1;
+            }
 
             bytes_read += volume->device->sector_size * volume->metadata.sectors_per_cluster;
         }
@@ -588,8 +783,13 @@ int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 
 
     u32 sector = cluster_to_sector(volume, entry_info.cluster);
     u8 *cluster = kalloc(volume->device->sector_size * volume->metadata.sectors_per_cluster);
+    if (!cluster) return -1;
 
-    volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    result = volume->device->read_sector(volume->device, sector, volume->metadata.sectors_per_cluster, cluster);
+    if (result != 0) {
+        kfree(cluster);
+        return -1;
+    }
 
     fat12_directory_t *entry = (fat12_directory_t *)&cluster[entry_info.index * 64];
 
@@ -600,9 +800,13 @@ int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 
     data_cluster |= entry->entry.first_cluster_high << 16;
 
     u32 length;
-    u16 *cluster_chain;
+    u16 *cluster_chain = NULL;
 
-    get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+    result = get_cluster_chain(volume, &cluster_chain, &length, data_cluster);
+    if (result != 0) {
+        if (cluster_chain) kfree(cluster_chain);    
+        return -1;
+    }
 
     u32 old_size = entry->entry.file_size;
 
@@ -610,14 +814,22 @@ int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 
     u32 cluster_size = size / (volume->device->sector_size * volume->metadata.sectors_per_cluster) + 1;
 
     if (cluster_size > old_cluster_size) {
-        extend_cluster_chain(volume, &cluster_chain, &length, cluster_size - old_cluster_size);
+        result = extend_cluster_chain(volume, &cluster_chain, &length, cluster_size - old_cluster_size);
+        if (result != 0) {
+            kfree(cluster_chain);    
+            return -1;
+        }
     }
 
     u32 bytes_read = 0;
     for (u32 i = 0; i < cluster_size; i++) {
         u32 sector = cluster_to_sector(volume, cluster_chain[i]);
 
-        volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)(buffer + bytes_read));
+        result = volume->device->write_sector(volume->device, sector, volume->metadata.sectors_per_cluster, (void *)(buffer + bytes_read));
+        if (result != 0) {
+            kfree(cluster_chain);    
+            return -1;
+        }
 
         bytes_read += volume->device->sector_size * volume->metadata.sectors_per_cluster;
     }

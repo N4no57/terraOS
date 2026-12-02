@@ -56,12 +56,21 @@ typedef struct {
     BlockDevice *device;
 } FAT12Volume;
 
+// return value meaning:
+// -1 general failure
+// -2 entry not found
+// -3 entry already exists
+// -4 insufficient disk space
+// -5 invalid filesystem/unsupported operation
+
 int fat12_mount(FAT12Volume *volume, BlockDevice *device);
 
-int create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 size);
-int delete_entry(FAT12Volume *volume, char name[8], char ext[3]);
+int fat12_get_entry(FAT12Volume *volume, char name[8], char ext[3], fat12_directory_t *entry);
 
-int read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 *size);
-int write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 size);
+int fat12_create_entry(FAT12Volume *volume, char name[8], char ext[3], u8 flags, u32 size);
+int fat12_delete_entry(FAT12Volume *volume, char name[8], char ext[3]);
+
+int fat12_read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 *size);
+int fat12_write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 size);
 
 #endif // FAT12_H
