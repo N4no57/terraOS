@@ -27,8 +27,8 @@ typedef u64 size_t;
 
 #define KERNEL_CS 0x10
 #define KERNEL_DS 0x18
-#define USER_CS 0x20
-#define USER_DS 0x28
+#define USER_CS 0x28
+#define USER_DS 0x20
 
 #define IA32_EFER   0xC0000080
 #define STAR_MSR    0xC0000081
