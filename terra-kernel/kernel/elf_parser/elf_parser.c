@@ -7,14 +7,14 @@ static u8 magic[4] = {0x7F, 'E', 'L', 'F'};
 __attribute__((noreturn))
 void jump_user_mode(u64 user_stack, u64 entry_point) {
     __asm__ volatile (
-        "pushq $0x23\n\t"       /* user SS */
+        "pushq %0\n\t"       /* user SS */
         "pushq %[ustack]\n\t"   /* user RSP */
         "pushq $0x202\n\t"      /* RFLAGS */
-        "pushq $0x2B\n\t"       /* user CS */
+        "pushq %1\n\t"       /* user CS */
         "pushq %[entry]\n\t"    /* user RIP */
         "iretq\n\t"
         :
-        : [ustack] "r"(user_stack), [entry] "r"(entry_point)
+        : "g"(USER_DS), "g"(USER_CS), [ustack] "r"(user_stack), [entry] "r"(entry_point)
         : "memory"
     );
 
