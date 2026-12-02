@@ -63,8 +63,9 @@ u32 load_elf(struct task *task, void *elf_data) {
     u64 entry = ehdr->e_entry;
 
     void *user_stack_phys = pmm_alloc();
-    u64 user_stack = 0x700000000000;
-    map_page((page_table_t){task->pml4t, false}, user_stack, (u64)user_stack_phys, 0x7);
+    u64 user_stack = 0x700000000000; // rsp starts here then goes downwards
+    // which will be very very weird to map but for now using just one page I can easily just do some minus magic
+    map_page((page_table_t){task->pml4t, false}, user_stack - PAGE_SIZE, (u64)user_stack_phys, 0x7);
 
     jump_user_mode(user_stack, entry);
 
