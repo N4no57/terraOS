@@ -3,8 +3,8 @@ CROSS_LINK := $(HOME)/opt/cross64/bin/x86_64-elf-ld
 CROSS_AS  := nasm
 
 INCLUDES := -I terra-kernel/kernel
-CFLAGS := -ffreestanding -Wall -nostdlib -mcmodel=kernel -O0 -fno-omit-frame-pointer # -flto
-LDFLAGS := # -flto
+CFLAGS := -ffreestanding -Wall -nostdlib -mcmodel=kernel -O3 -fno-omit-frame-pointer -flto
+LDFLAGS := -O3 -flto -nostdlib
 
 kernel_c_files := $(shell find terra-kernel/kernel -name '*.c')
 kernel_asm_files := $(shell find terra-kernel/kernel -name '*.asm')
@@ -26,10 +26,10 @@ build-objs: $(kernel_c_object_files) $(kernel_asm_object_files)
 bootloader:
 	mkdir -vp build/bootloader
 	$(CROSS_AS) -f elf64 terra-kernel/bootloader/bootloader.asm -o build/bootloader/boot.o
-	$(CROSS_LINK) $(LDFLAGS) -m elf_x86_64 -T linker/bootloader.ld build/bootloader/boot.o -o build/boot.bin
+	$(CROSS_GCC) $(LDFLAGS) -T linker/bootloader.ld build/bootloader/boot.o -o build/boot.bin
 
 kernel: build-objs
-	$(CROSS_LINK) $(LDFLAGS) -m elf_x86_64 -T linker/kernel.ld -o build/kernel.bin $(kernel_c_object_files) $(kernel_asm_object_files)
+	$(CROSS_GCC) $(LDFLAGS) -T linker/kernel.ld -o build/kernel.bin $(kernel_c_object_files) $(kernel_asm_object_files)
 
 image: bootloader kernel # clean
 	dd if=/dev/zero of=floppy.img bs=512 count=2880
@@ -44,7 +44,7 @@ image: bootloader kernel # clean
 
 debug: image
 	mkdir -vp build/debug
-	$(CROSS_LINK) $(LDFLAGS) -m elf_x86_64 -T linker/kernel_debug.ld -o build/debug/kernel.elf $(kernel_c_object_files) $(kernel_asm_object_files)
+	$(CROSS_GCC) $(LDFLAGS) -T linker/kernel_debug.ld -o build/debug/kernel.elf $(kernel_c_object_files) $(kernel_asm_object_files)
 
 clean:
 	rm -rfv build
