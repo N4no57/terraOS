@@ -51,7 +51,7 @@ static const char *exception_names[] = {
     "Reserved", "Reserved"
 };
 
-void isr_handler(u64 int_no) {
+void isr_handler(u64 int_no, u64 error_code) {
     print_at("EXCEPTION: ", 0, 10, 0x0C);
     if (int_no < 32) {
         print_at(exception_names[int_no], 11, 10, 0x0C);

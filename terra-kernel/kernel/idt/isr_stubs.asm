@@ -94,6 +94,7 @@ isr_common:
 
     ; Call C handler with interrupt number as argument
     mov rdi, [rsp + 120]  ; Get interrupt number (15 regs * 8 = 120)
+    mov rsi, [rsp + 128]  ; get error code
     call isr_handler
 
     ; Restore all registers
