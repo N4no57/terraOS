@@ -1,16 +1,46 @@
 #include "../headers/utils.h"
 
-void syscall_handler(u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
-    // currently does nothing
-    static char syscall_message[] = "syscall has occurred :O";
+// time to do actual syscalls
+#define SYS_EXIT    0
+#define SYS_WRITE   1
 
-    for (u8 i = 0; syscall_message[i] != '\0'; i++) {
-        VGA_MEMORY[i] = 0x0F00 | syscall_message[i];
+void sys_exit();
+void sys_write(int fd, const void *buf, size_t count);
+
+void syscall_handler(u64 syscall, u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
+    switch (syscall) {
+        case SYS_EXIT:
+            sys_exit();
+            break;
+        case SYS_WRITE:
+            sys_write(arg_0, (void *)arg_1, arg_2);
+            break;
+        default:
+            break;
     }
+}
 
+void sys_exit() {
     while (1) {
         __asm__ volatile ("hlt");
     }
+}
+
+void sys_write(int fd, const void *buf, size_t count) {
+    // its gonna do fuck all so if its anything but 1 then we fucked
+    if (fd != 1) {
+        while (1) {
+            __asm__ volatile ("hlt");
+        }
+    }
+
+    char *b = (char *)buf;
+
+    for (size_t i = 0; i < count; i++) {
+        VGA_MEMORY[i] = 0x0F00 | b[i];
+    }
+
+    return;
 }
 
 extern void syscall_stub();
