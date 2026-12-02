@@ -40,7 +40,7 @@ switch_protected_mode:
     or eax, 1 ; set PE bit
     mov cr0, eax
 
-    mov ax, 0x10 ; kernel code segment selector
+    mov ax, 0x18 ; kernel data segment selector
     mov ds, ax
     mov es, ax
     mov fs, ax
