@@ -32,6 +32,7 @@ typedef struct __attribute__((packed)) {
     u8 extension[3]; // File extension (3 characters)
     u8 attributes; // File attributes
     u8 reserved; // Reserved for future use
+    u8 creation_time_ticks; // Creation time in ticks
     u16 creation_time; // Creation time
     u16 creation_date; // Creation date
     u16 last_access_date; // Last access date
