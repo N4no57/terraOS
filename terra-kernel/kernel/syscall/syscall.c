@@ -52,7 +52,7 @@ void enable_syscall() {
     write_msr(IA32_EFER, IA32_EFER_VAL);
 
     // set syscall segments
-    u64 STAR_MSR_VAL = (KERNEL_CS << 32ull) | (USER_CS << 48ull) | 0;
+    u64 STAR_MSR_VAL = (KERNEL_CS << 32ull) | (KERNEL_DS << 48ull) | 0;
     write_msr(STAR_MSR, STAR_MSR_VAL);
 
     // set syscall subroutine address
