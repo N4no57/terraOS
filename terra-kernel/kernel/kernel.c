@@ -131,15 +131,15 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     struct task user_program = {0};
     user_program.pid = 1;
 
-    void *tmp = pmm_alloc();
-    user_program.pml4t = (u64 *)(tmp + KERNEL_BASE);
-    map_page((page_table_t){pml4t, true}, (u64)user_program.pml4t, (u64)tmp, 0x3);
+    void *user_pml4_phys = pmm_alloc();
+    user_program.pml4t = (u64 *)((u64)user_pml4_phys + KERNEL_BASE);
+    map_page((page_table_t){pml4t, true}, (u64)user_program.pml4t, (u64)user_pml4_phys, 0x3);
     memcpy(user_program.pml4t, pml4t, 0x1000);
 
     __asm__ volatile (
         "mov %0, %%cr3"
         :
-        : "r"((void *)get_physical_address((page_table_t){pml4t, true}, (u64)user_program.pml4t))
+        : "r"(user_pml4_phys)
     );
 
     load_elf(&user_program, (void *)user_program_elf);
