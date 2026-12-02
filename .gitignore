@@ -2,3 +2,4 @@ build/
 floppy.img
 .vscode/
 qemu.log
+test.o
