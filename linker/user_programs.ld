@@ -5,22 +5,22 @@ SECTIONS
 {
     . = 0x100000;
 
-    .text :
+    .text ALIGN(0x10) :
     {
         *(.text*)
     }
 
-    .rodata :
+    .rodata ALIGN(0x10) :
     {
         *(.rodata*)
     }
 
-    .data :
+    .data ALIGN(0x10) :
     {
         *(.data*)
     }
 
-    .bss :
+    .bss ALIGN(0x10) :
     {
         *(COMMON)
         *(.bss*)
