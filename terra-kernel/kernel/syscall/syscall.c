@@ -1,6 +1,6 @@
 #include "../headers/utils.h"
 
-void syscall_handler() {
+void syscall_handler(u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
     // currently does nothing
     static char syscall_message[] = "syscall has occurred :O";
 
