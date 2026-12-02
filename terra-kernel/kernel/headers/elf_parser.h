@@ -12,6 +12,6 @@ typedef i32 Elf64_Sword;
 typedef u64 Elf64_Xword;
 typedef i64 Elf64_Sxword;
 
-u32 load_elf(struct task task, void *elf_file);
+u32 load_elf(struct task *task, void *elf_file);
 
 #endif
