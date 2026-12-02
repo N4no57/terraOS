@@ -124,6 +124,9 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     // load user elf file
 
+    u32 size;
+    u8 *user_program_elf;
+    fat12_read_entry(&drive, "TEST    ", "ELF", &user_program_elf, &size);
 
     struct task user_program = {0};
     user_program.pid = 1;
@@ -139,7 +142,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
         : "r"((void *)get_physical_address((page_table_t){pml4t, true}, (u64)user_program.pml4t))
     );
 
-    load_elf(user_program, (void *)user_program_elf);
+    load_elf(&user_program, (void *)user_program_elf);
 
     while (1) {
         __asm__ volatile ("hlt");
