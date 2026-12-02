@@ -129,14 +129,20 @@ void finish_tss_setup() {
     u64 base = tss_descriptor->base_low | ((u64)tss_descriptor->base_lmid << 16) | ((u64)tss_descriptor->base_hmid << 24) | ((u64)tss_descriptor->base_high << 32);
     tss_t *tss = (tss_t *)(base);
 
-    tss->rsp0 = ((u64)alloc_page() + PAGE_SIZE) & -16; // allocate a new stack for ring 0
-    tss->ist1 = ((u64)alloc_page() + PAGE_SIZE) & -16; // allocate a new stack for IST1
+    tss->rsp0 = ((u64)alloc_page() + PAGE_SIZE - 0x10) & -16; // allocate a new stack for ring 0
+    tss->ist1 = ((u64)alloc_page() + PAGE_SIZE - 0x10) & -16; // allocate a new stack for IST1
+
+    __asm__ volatile (
+        "ltr %0"
+        :
+        : "r"(0x30) // TSS descriptor
+    );
 }
 
 void relocate_gdt() {
     gdt_descriptor_t gdtr;
 
-    asm volatile (
+    __asm__ volatile (
         "sgdt %0"
         : "=m"(gdtr)
     );
