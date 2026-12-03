@@ -3,3 +3,4 @@ floppy.img
 .vscode/
 qemu.log
 test.o
+test.elf
