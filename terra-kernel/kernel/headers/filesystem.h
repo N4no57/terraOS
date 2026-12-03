@@ -56,4 +56,15 @@ typedef struct FileTable {
 
 FS_TYPE detect_fs(u8 *boot_sector);
 
+int vol_table_init();
+int register_volume(VolumeEntry *entry);
+int unregister_volume(id volume_id);
+void *get_volume(id volume_id);
+
+int fd_init(fd_table *table);
+int fd_add(fd_table *table, id fid);
+int fd_remove(fd_table *table, int fd);
+int fd_free(fd_table *table);
+
+
 #endif // FS_H
