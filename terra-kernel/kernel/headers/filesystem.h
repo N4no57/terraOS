@@ -16,7 +16,11 @@ typedef enum FS_TYPE {
     FS_UNKNOWN
 } FS_TYPE;
 
+#define INVALID_ID SIZE_MAX
+typedef size_t id;
+
 typedef struct VolumeEntry {
+    id id;
     void *volume;
     FS_TYPE type;
 } VolumeEntry;
@@ -27,11 +31,8 @@ typedef struct VolumeTable {
     size_t capacity;
 } VolumeTable;
 
-
-typedef size_t fd_idx;
-
 typedef struct fd_table { // per process file descriptors
-    fd_idx *entries;
+    id *entries;    // id of file entry this fd points to
     int length;     // int instead of u32/u64/size_t because fd is of type int or sum
     int capacity;
 } fd_table;
@@ -39,7 +40,7 @@ typedef struct fd_table { // per process file descriptors
 // global file table
 
 typedef struct FileEntry {
-    size_t inode_idx;
+    id inode_id;
 
     u32 flags;
     u32 ref_count;
