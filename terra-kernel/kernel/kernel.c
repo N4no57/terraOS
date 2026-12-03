@@ -9,13 +9,13 @@
 #include "headers/elf_parser.h"
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) __attribute__((section(".kernel")));
-void syscall_handler();
-void enable_syscall();
 void sse_init();
 void paging_init();
-void relocate_gdt();
-void finish_tss_setup();
 u64 v2p(void* v);
+
+extern u64 syscall_stack;
+extern u8 __bss_start[];
+extern u8 __bss_end[];
 
 u16 *VGA_MEMORY = (u16*)(KERNEL_BASE + 0xB8000);
 
@@ -27,12 +27,7 @@ u64 mem_bitmap_bit_size = 0; // in bits
 void *heap_start = 0;
 void *heap_end = 0;
 
-extern u64 syscall_stack;
-
 u64 syscall_stack = 0;
-
-extern u8 __bss_start[];
-extern u8 __bss_end[];
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     // enable SSE first because compiler may vectorize certain instructions after this
