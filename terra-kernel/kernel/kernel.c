@@ -35,6 +35,10 @@ extern u8 __bss_start[];
 extern u8 __bss_end[];
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
+    // enable SSE first because compiler may vectorize certain instructions after this
+    sse_init();
+
+    // zero bss
     memset(
         __bss_start,
         0,
@@ -48,7 +52,6 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     
     // init IDT. Doing it first is for reasons unbeknownst to man
     idt_init();
-    sse_init();
 
     alloc_page(); // allocate the first two pages as this is where the stack lives, bootloader took care of setting it already
     alloc_page();
