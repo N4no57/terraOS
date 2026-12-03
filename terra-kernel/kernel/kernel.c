@@ -29,8 +29,6 @@ u64 mem_bitmap_size = 0; // in bytes
 u64 mem_bitmap_bit_size = 0; // in bits
 void *heap_start = 0;
 void *heap_end = 0;
-FileTable file_table = {0};
-VolumeTable volume_table = {0};
 
 u64 syscall_stack = 0;
 
@@ -98,14 +96,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     fdc_init();
 
     init_block_device_interface();
-
-    //! Everything below this line is TESTING ONLY and not actual kernel bs
-
-    file_table.capacity = 8;
-    file_table.entries = kalloc(file_table.capacity * sizeof(FileEntry));
-    
-    volume_table.capacity = 8;
-    volume_table.entries = kalloc(file_table.capacity * sizeof(VolumeEntry));
+    vol_table_init();
 
     FDCDriverData test_fdc_data = {
         .drive_num = 0
@@ -125,9 +116,9 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
 
-    detect_fs(boot_sector);
+    fs_mount(&floppy_disk);
 
-    register_block_device(&floppy_disk);
+    //! Everything below this line is TESTING ONLY and not actual kernel bs
 
     // load user elf file
 

@@ -2,6 +2,7 @@
 #define FS_H
 
 #include "utils.h"
+#include "block_device.h"
 
 // general kernel filesystem stuff
 
@@ -14,7 +15,7 @@ typedef enum FS_TYPE {
     FS_EXFAT,
     FS_NTFS,
     FS_UNKNOWN
-} FS_TYPE;
+} FSType;
 
 #define INVALID_ID SIZE_MAX
 typedef size_t id;
@@ -22,7 +23,7 @@ typedef size_t id;
 typedef struct VolumeEntry {
     id id;
     void *volume;
-    FS_TYPE type;
+    FSType type;
 } VolumeEntry;
 
 typedef struct VolumeTable {
@@ -54,7 +55,8 @@ typedef struct FileTable {
     size_t capacity;
 } FileTable;
 
-FS_TYPE detect_fs(u8 *boot_sector);
+FSType detect_fs(u8 *boot_sector);
+int fs_mount(BlockDevice *device);
 
 int vol_table_init();
 int register_volume(VolumeEntry *entry);
