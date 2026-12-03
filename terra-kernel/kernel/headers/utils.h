@@ -64,11 +64,7 @@ u64 inq(u16 port);
 
 extern u16 *VGA_MEMORY;
 
-extern u64 next_free;
 extern u64 *pml4t; // kernel page table
-extern u8 *mem_bitmap;
-extern u64 mem_bitmap_size; // in bytes
-extern u64 mem_bitmap_bit_size;
 extern u64 temp_page; // place where temporary page mappings go
 
 #endif
