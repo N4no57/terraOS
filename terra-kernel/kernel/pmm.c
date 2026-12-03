@@ -1,5 +1,9 @@
 #include "headers/pmm.h"
 
+u8 *mem_bitmap = NULL;
+size_t mem_bitmap_size = 0; // in bytes
+size_t mem_bitmap_bit_size = 0; // in bits
+
 void pmm_init(bios_mmap_entry *mmap, u64 mmap_count) {
     u64 last_usable_end = 0;
     u64 usable_ram = 0;
@@ -13,16 +17,7 @@ void pmm_init(bios_mmap_entry *mmap, u64 mmap_count) {
         }
     }
 
-    u64 num_pages = (last_usable_end + PAGE_SIZE - 1) / PAGE_SIZE;
-    mem_bitmap_size = (num_pages + 7) / 8;
-    mem_bitmap_bit_size = num_pages;
-    u64 page_count = (mem_bitmap_size + PAGE_SIZE - 1) / PAGE_SIZE; // the time has come to allocate the bitmap
-
-    mem_bitmap = alloc_page();
-
-    for (u64 i = 0; i < page_count - 1; i++) {
-        alloc_page();
-    }
+    //* The bitmap and its size is bootstrapped in early_memory_init()
 
     memset(mem_bitmap, 0xFF, mem_bitmap_size);
 
