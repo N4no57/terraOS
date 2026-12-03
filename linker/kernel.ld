@@ -20,6 +20,7 @@ SECTIONS
 	.data ALIGN(0x10) :
 	{
 		*(.data)
+		*(.stack)
 	}
 
 	.bss ALIGN(0x10) :
