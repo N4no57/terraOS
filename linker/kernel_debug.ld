@@ -1,5 +1,5 @@
 OUTPUT_FORMAT("elf64-x86-64")
-ENTRY(kernel_main)
+ENTRY(kernel_entry)
 
 SECTIONS
 {
@@ -7,6 +7,7 @@ SECTIONS
 
     .text ALIGN(0x10) :
     {
+		*(.kernel_enter)
 		*(.kernel)
         *(.text)
     }
