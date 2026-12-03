@@ -16,6 +16,17 @@ typedef enum FS_TYPE {
     FS_UNKNOWN
 } FS_TYPE;
 
+typedef struct VolumeEntry {
+    void *volume;
+    FS_TYPE type;
+} VolumeEntry;
+
+typedef struct VolumeTable {
+    VolumeEntry *entries;
+    size_t length;
+    size_t capacity;
+} VolumeTable;
+
 
 typedef size_t fd_idx;
 
