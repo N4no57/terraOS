@@ -33,6 +33,41 @@ void *heap_end = 0;
 u64 syscall_stack = 0;
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
+    /// early init phase
+    cpu_early_init();
+    early_memory_init(mmap, mmap_count);
+
+    descriptor_init();
+    paging_init();
+
+    // core init phase
+    pmm_init(mmap, mmap_count);
+    // vmm_init();
+
+    // heap_init();
+
+    syscall_init();
+
+    // late init phase
+    init_block_device_interface();
+
+
+    // kernel.bin technically ends at the end of the BSS section as per the linker
+    // so the memory pool can start at the nearest page aligned address "up"
+    next_free = ((u64)__bss_end + PAGE_SIZE) & (-4096);
+    
+    // mmap is in a some address given by mmap and at any point it can be used or overwritten (that address being 0xFFFFFFFF80021000)
+    // sooooo...
+    u64 mmap_size = sizeof(bios_mmap_entry) * mmap_count;
+    u64 page_count = (mmap_size + 4096 - 1) / 4096;
+    for (u64 i = 0; i < page_count; i++) { // allocate memory for the mmap entries
+        alloc_page();
+    }
+
+    // relocate GDT address of descriptor to higher half
+    relocate_gdt();
+    finish_tss_setup();
+
     // enable SSE first because compiler may vectorize certain instructions after this
     sse_init();
 
@@ -42,11 +77,6 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
         0,
         (u64)__bss_end - (u64)__bss_start
     );
-
-    // kernel.bin technically ends at the end of the BSS section as per the linker
-    // so the memory pool can start at the nearest page aligned address "up"
-
-    next_free = ((u64)__bss_end + PAGE_SIZE) & (-4096);
     
     // init IDT. Doing it first is for reasons unbeknownst to man
     idt_init();
@@ -54,18 +84,8 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     alloc_page(); // allocate the first two pages as this is where the stack lives, bootloader took care of setting it already
     alloc_page();
 
-    u64 mmap_size = sizeof(bios_mmap_entry) * mmap_count;
-    u64 page_count = (mmap_size + 4096 - 1) / 4096;
-    for (u64 i = 0; i < page_count; i++) { // allocate memory for the mmap entries
-        alloc_page();
-    }
-
     paging_init();
     pmm_init(mmap, mmap_count);
-
-    // relocate GDT address of descriptor to higher half
-    relocate_gdt();
-    finish_tss_setup();
     
     // allocate buffer for floppy disk read/write operations
     // has to be withing a 64 KiB boundary
