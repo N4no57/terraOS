@@ -852,6 +852,7 @@ int fat12_write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer
     return 0;
 }
 
+// TODO
 char **split_path(char *path) {
     // splits path into "/" (optional) + the name
     size_t length = 0;
