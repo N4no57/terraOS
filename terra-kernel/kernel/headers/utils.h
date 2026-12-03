@@ -16,8 +16,6 @@ typedef int64_t i64;
 typedef u64 size_t;
 
 #define KERNEL_BASE 0xFFFFFFFF80000000
-#define POOL_START  0xFFFFFFFF80020000
-#define POOL_END    0xFFFFFFFF801FF000
 #define KERNEL_END  0xFFFFFFFF80200000
 
 #define PAGE_SIZE   0x1000
@@ -43,7 +41,6 @@ typedef struct {
     u32 acpi_ext; // optional (if ECX >= 24)
 } bios_mmap_entry;
 
-void *alloc_page();
 void *memcpy(void* dest, const void* src, size_t count);
 void *memset(void* dest, int c, size_t count);
 int memcmp(const void *s1, const void *s2, size_t n);
