@@ -2,6 +2,7 @@
 #define ELF_PARSER_H
 
 #include "utils.h"
+#include "process.h"
 #include "elf.h"
 
 typedef u64 Elf64_Addr;
