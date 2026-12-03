@@ -32,6 +32,60 @@ void *heap_end = 0;
 
 u64 syscall_stack = 0;
 
+static u64 early_next_free;
+
+void *early_alloc_page();
+
+void move_mmap(bios_mmap_entry **mmap, u64 mmap_count) {
+    u64 mmap_size = sizeof(bios_mmap_entry) * mmap_count;
+    u64 page_count = (mmap_size + 4096 - 1) / 4096;
+    void *start = early_alloc_page();
+    for (u64 i = 0; i < page_count - 1; i++) { // allocate memory for the mmap entries
+        early_alloc_page();
+    }
+
+    memcpy(start, (void *)*mmap, mmap_count * sizeof(u64));
+    *mmap = start;
+}
+
+void early_memory_init(bios_mmap_entry **mmap, u64 mmap_count) {
+    early_next_free = (u64)__bss_end;
+    early_next_free += PAGE_SIZE - 1;
+    early_next_free &= (-PAGE_SIZE);
+
+    move_mmap(mmap, mmap_count);
+
+    u64 last_usable_end = 0;
+    u64 usable_ram = 0;
+
+    bios_mmap_entry *temp = *mmap;
+    for (u64 i = 0; i < mmap_count; i++) {
+        bios_mmap_entry *entry = &temp[i];
+        if (entry->type == 1) {
+            u64 end = entry->base_addr + entry->length;
+            usable_ram += entry->length;
+            if (end > last_usable_end) last_usable_end = end;
+        }
+    }
+
+    u64 num_pages = (last_usable_end + PAGE_SIZE - 1) / PAGE_SIZE;
+    mem_bitmap_size = (num_pages + 7) / 8;
+    mem_bitmap_bit_size = num_pages;
+    u64 page_count = (mem_bitmap_size + PAGE_SIZE - 1) / PAGE_SIZE; // the time has come to allocate the bitmap
+
+    mem_bitmap = early_alloc_page();
+
+    for (u64 i = 0; i < page_count - 1; i++) {
+        early_alloc_page();
+    }
+}
+
+void *early_alloc_page() {
+    void *page = (void *)early_next_free;
+    early_next_free += PAGE_SIZE;
+    return page;
+}
+
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     /// early init phase
     cpu_early_init();

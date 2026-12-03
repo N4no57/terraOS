@@ -1,15 +1,5 @@
 #include "headers/utils.h"
 
-void* alloc_page() {
-    if (next_free + PAGE_SIZE >= POOL_END) {
-        // panic: out of memory in bootstrap pool
-        return NULL;
-    }
-    void* vaddr = (void*)next_free;
-    next_free += PAGE_SIZE;
-    return vaddr;
-}
-
 void* memcpy(void* dest, const void* src, size_t count) {
     char* d = dest;
     const char* s = src;
@@ -107,6 +97,8 @@ typedef struct __attribute__((packed)) {
     u16 io_map_base;
 } tss_t;
 
+void *early_alloc_page(); // TODO fix this bs
+
 void finish_tss_setup() {
     gdt_descriptor_t gdtr;
 
@@ -129,8 +121,8 @@ void finish_tss_setup() {
     u64 base = tss_descriptor->base_low | ((u64)tss_descriptor->base_lmid << 16) | ((u64)tss_descriptor->base_hmid << 24) | ((u64)tss_descriptor->base_high << 32);
     tss_t *tss = (tss_t *)(base);
 
-    tss->rsp0 = ((u64)alloc_page() + PAGE_SIZE - 0x10) & -16; // allocate a new stack for ring 0
-    tss->ist1 = ((u64)alloc_page() + PAGE_SIZE - 0x10) & -16; // allocate a new stack for IST1
+    tss->rsp0 = ((u64)early_alloc_page() + PAGE_SIZE - 0x10) & -16; // allocate a new stack for ring 0
+    tss->ist1 = ((u64)early_alloc_page() + PAGE_SIZE - 0x10) & -16; // allocate a new stack for IST1
 
     __asm__ volatile (
         "ltr %0"
