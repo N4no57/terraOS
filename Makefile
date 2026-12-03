@@ -48,3 +48,15 @@ debug: image
 
 clean:
 	rm -rfv build
+
+# command list because I keep forgetting them
+# sudo /root/opt/cross64/bin/x86_64-elf-gcc -c -ffreestanding -Wall -nostdlib
+# sudo /root/opt/cross64/bin/x86_64-elf-ld -T linker/user_programs.ld				(user program compilation)
+#
+# sudo qemu-system-x86_64 -s -S -fda floppy.img -no-reboot -d int -D qemu.log
+# -s 	= start gdb server
+# -S 	= start frozen till debugger tells to continue
+# -fda 	= floppy disk (drive) a
+# -d 	= log X
+# -D	= debug log file
+# -m	= allocate memory
