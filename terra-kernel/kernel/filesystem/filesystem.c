@@ -26,3 +26,15 @@ FS_TYPE detect_fs(u8 *boot_sector) {
     return FS_UNKNOWN;
 }
 
+// FD table
+
+int fd_init(fd_table *table) {
+    table->capacity = 8;
+    table->length = 0;
+    table->entries = kalloc(table->capacity * sizeof(*table->entries));
+
+    if (!table->entries) return -1;
+    return 0;
+}
+
+// volume table
