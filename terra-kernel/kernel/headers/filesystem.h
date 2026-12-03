@@ -5,6 +5,8 @@
 
 // general kernel filesystem stuff
 
+#define MAX_PATH 256
+
 typedef enum FS_TYPE {
     FS_FAT12,
     FS_FAT16,

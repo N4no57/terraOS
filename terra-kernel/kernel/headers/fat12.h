@@ -1,10 +1,9 @@
 #ifndef FAT12_H
 #define FAT12_H
 
+#include "filesystem.h"
 #include "block_device.h"
 #include "utils.h"
-
-#define MAX_PATH 256
 
 typedef struct {
     u8 sectors_per_cluster; // Sectors per cluster
