@@ -73,4 +73,6 @@ int fat12_delete_entry(FAT12Volume *volume, char name[8], char ext[3]);
 int fat12_read_entry(FAT12Volume *volume, char name[8], char ext[3], u8 **buffer, u32 *size);
 int fat12_write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer, u32 size);
 
+int fat12_traverse_path(char *path);
+
 #endif // FAT12_H

@@ -851,3 +851,43 @@ int fat12_write_entry(FAT12Volume *volume, char name[8], char ext[3], u8 *buffer
     kfree(cluster_chain);
     return 0;
 }
+
+char **split_path(char *path) {
+    // splits path into "/" (optional) + the name
+    size_t length = 0;
+    size_t capacity = 8;
+    char **ret_val = kalloc(capacity * sizeof(char *));
+
+    size_t i = 0;
+    while (path[i] != 0x00 && i < MAX_PATH) {
+        size_t start = i;
+        size_t end;
+        i++;
+
+        while (1) {
+            if (path[i] == '/') break;
+            if (path[i] == '\0') break;
+            if (i >= MAX_PATH) break;
+            end = i;
+            i++;
+        }
+
+        size_t size = end - start + 2;
+
+        if (length >= capacity) {
+            capacity *= 2;
+            ret_val = krealloc(ret_val, capacity * sizeof(char *));
+        }
+
+        ret_val[length] = kalloc(size * sizeof(char));
+        memcpy(ret_val[length], &path[start], size-1);
+        ret_val[length][size-1] = '\0';
+        length++;
+    }
+
+    return ret_val;
+}
+
+int fat12_traverse_path(char *path) {
+    char **test = split_path(path);
+}

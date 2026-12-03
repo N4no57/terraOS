@@ -7,6 +7,8 @@
 #include "headers/block_device.h"
 #include "headers/fat12.h"
 #include "headers/elf_parser.h"
+#include "headers/filesystem.h"
+#include "headers/process.h"
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) __attribute__((section(".kernel")));
 void sse_init();
@@ -114,17 +116,15 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
 
+    detect_fs(boot_sector);
+
     register_block_device(&floppy_disk);
-
-    FAT12Volume drive;
-
-    fat12_mount(&drive, get_block_device(0));
 
     // load user elf file
 
     u32 size;
     u8 *user_program_elf;
-    fat12_read_entry(&drive, "TEST    ", "ELF", &user_program_elf, &size);
+    // fat12_read_entry(&drive, "TEST    ", "ELF", &user_program_elf, &size);
 
     struct task user_program = {0};
     user_program.pid = 1;
