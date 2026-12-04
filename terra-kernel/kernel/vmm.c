@@ -74,7 +74,7 @@ int vmm_init() {
 
 // allocate (reserves) a region of virtual address space
 // 
-int vm_alloc(address_space_t *space, vm_region_t *region) {
+int vm_alloc(address_space_t *space, vm_region_t *region, bool strict) {
 
 }
 
