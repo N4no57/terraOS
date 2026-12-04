@@ -66,3 +66,10 @@ void enable_syscall() {
     u64 SFMASK_MSR_VAL = 0;
     write_msr(SFMASK_MSR, SFMASK_MSR_VAL);
 }
+
+extern u64 syscall_stack;
+
+void syscall_init() {
+    enable_syscall();
+    // syscall_stack = ;
+}

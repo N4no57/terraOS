@@ -18,7 +18,6 @@ void sse_init();
 void paging_init();
 u64 v2p(void* v);
 
-extern u64 syscall_stack;
 extern u8 __bss_end[];
 
 u16 *VGA_MEMORY = (u16*)(KERNEL_BASE + 0xB8000);
@@ -98,7 +97,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     // heap_init();
 
-    // syscall_init();
+    syscall_init();
 
     // late init phase
     init_block_device_interface();
