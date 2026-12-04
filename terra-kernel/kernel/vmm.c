@@ -189,7 +189,7 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
     u64 pd_index = (virtual_address >> 21) & 0x1FF;
     u64 pt_index = (virtual_address >> 12) & 0x1FF;
 
-    void *pdpt_phys = (void *)(ctx.pml4t[pml4t_index] & PAGE_MASK);
+    void *pdpt_phys = (void *)(space->pml4t[pml4t_index] & PAGE_MASK);
     u64 *pdpt = (u64 *)pdpt_page;
     temp_map(1, (u64)pdpt_phys);
     
@@ -242,6 +242,42 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
     if (empty) {
         pmm_free(pdpt_phys);
     }
+}
+
+int vm_free(address_space_t *space, vm_region_t **region, u64 base) {
+    // simple find and free function
+    if (base % PAGE_SIZE != 0) return 0x10;
+
+    vm_region_t *space_region = space->regions;
+
+    // early exit check
+    if (space_region->base == base) { // well... that was easy
+        // where this lives is unknown and outside of this functions paycheck
+        *region = space_region;
+        space->regions = space_region->next;
+        return 0;
+    }
+
+    vm_region_t *previous = space_region;
+    space_region = space_region->next;
+    bool region_found = false;
+
+    while (space_region != NULL) {
+        if (space_region->base == base) {
+            region_found = true;
+            break;
+        }
+
+        previous = space_region;
+        space_region = space_region->next;
+    }
+
+    if (!region_found) return 404;
+
+    *region = space_region;
+    previous->next = space_region->next;
+
+    return 0;
 }
 
 /**
