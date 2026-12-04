@@ -2,6 +2,8 @@
 #include "headers/pmm.h"
 
 // TODO sum shit thats sophisticated or sum
+extern address_space_t kernel_space;
+
 // pages to allocate each level of the page table except pml4t
 void *pdpt_page;
 void *pd_page;
@@ -21,8 +23,6 @@ void tlb_invalidate(void *addr) {
 // 2 = pd
 // 3 = pt
 // maps page table entry to designated window
-
-extern address_space_t kernel_space;
 int temp_map(u8 page_level, u64 physical_address) {
     u64 window;
     switch (page_level) {
@@ -183,69 +183,66 @@ void vm_map(address_space_t *space, u64 virtual_address, u64 physical_address, u
  * @param ctx basically a pointer to a page table in a nice wrapper
  * @param virtual_address the virtual address the you want to be unmapped
  */
-// void unmap_page(page_table_t ctx, u64 virtual_address) {
-//     u64 pml4t_index = (virtual_address >> 39) & 0x1FF;
-//     u64 pdpt_index = (virtual_address >> 30) & 0x1FF;
-//     u64 pd_index = (virtual_address >> 21) & 0x1FF;
-//     u64 pt_index = (virtual_address >> 12) & 0x1FF;
+void vm_unmap(address_space_t *space, u64 virtual_address) {
+    u64 pml4t_index = (virtual_address >> 39) & 0x1FF;
+    u64 pdpt_index = (virtual_address >> 30) & 0x1FF;
+    u64 pd_index = (virtual_address >> 21) & 0x1FF;
+    u64 pt_index = (virtual_address >> 12) & 0x1FF;
 
-//     void *pdpt_phys = (void *)(ctx.pml4t[pml4t_index] & PAGE_MASK);
-//     u64 *pdpt = (u64 *)TEMP_PAGE;
-//     temp_map((u64)pdpt_phys);
+    void *pdpt_phys = (void *)(ctx.pml4t[pml4t_index] & PAGE_MASK);
+    u64 *pdpt = (u64 *)pdpt_page;
+    temp_map(1, (u64)pdpt_phys);
     
-//     void *pd_phys = (void *)(pdpt[pdpt_index] & PAGE_MASK);
-//     u64 *pd = (u64 *)TEMP_PAGE;
-//     temp_map((u64)pd_phys);
+    void *pd_phys = (void *)(pdpt[pdpt_index] & PAGE_MASK);
+    u64 *pd = (u64 *)pd_page;
+    temp_map(2, (u64)pd_phys);
 
-//     void *pt_phys = (void *)(pd[pd_index] & PAGE_MASK);
-//     u64 *pt = (u64 *)TEMP_PAGE;
-//     temp_map((u64)pt_phys);
+    void *pt_phys = (void *)(pd[pd_index] & PAGE_MASK);
+    u64 *pt = (u64 *)pt_page;
+    temp_map(3, (u64)pt_phys);
 
-//     void *pte = (void *)(pt[pt_index] & PAGE_MASK);
+    void *pte = (void *)(pt[pt_index] & PAGE_MASK);
 
-//     pt[pt_index] = 0;
+    pt[pt_index] = 0;
 
-//     pmm_free(pte);
+    pmm_free(pte);
 
-//     temp_map((u64)pt_phys);
-//     bool empty = true;
-//     for (u16 i = 0; i < 512; i++) {
-//         if (pt[i] & 0x1) {
-//             empty = false;
-//             break;
-//         }
-//     }
+    bool empty = true;
+    for (u16 i = 0; i < 512; i++) {
+        if (pt[i] & 0x1) {
+            empty = false;
+            break;
+        }
+    }
 
-//     if (empty) {
-//         pmm_free(pt_phys);
-//     }
+    if (empty) {
+        pmm_free(pt_phys);
+    }
 
-//     temp_map((u64)pd_phys);
-//     empty = true;
-//     for (u16 i = 0; i < 512; i++) {
-//         if (pd[i] & 0x1) {
-//             empty = false;
-//             break;
-//         }
-//     }
+    empty = true;
+    for (u16 i = 0; i < 512; i++) {
+        if (pd[i] & 0x1) {
+            empty = false;
+            break;
+        }
+    }
 
-//     if (empty) {
-//         pmm_free(pd_phys);
-//     }
+    if (empty) {
+        pmm_free(pd_phys);
+    }
 
-//     temp_map((u64)pdpt_phys);
-//     empty = true;
-//     for (u16 i = 0; i < 512; i++) {
-//         if (pdpt[i] & 0x1) {
-//             empty = false;
-//             break;
-//         }
-//     }
+    empty = true;
+    for (u16 i = 0; i < 512; i++) {
+        if (pdpt[i] & 0x1) {
+            empty = false;
+            break;
+        }
+    }
 
-//     if (empty) {
-//         pmm_free(pdpt_phys);
-//     }
-// }
+    if (empty) {
+        pmm_free(pdpt_phys);
+    }
+}
 
 /**
  * @param ctx basically a pointer to a page table in a nice wrapper

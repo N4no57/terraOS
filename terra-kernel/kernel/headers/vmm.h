@@ -25,7 +25,6 @@ typedef struct {
     u64 size;
     u64 flags;
 
-    vm_region_t *previous;
     vm_region_t *next;
 } vm_region_t;
 
@@ -39,7 +38,7 @@ typedef struct {
 
 int vmm_init();
 
-int vm_alloc(address_space_t *space, vm_region_t *region, bool strict);
+int vm_alloc(address_space_t *space, vm_region_t *region);
 void vm_map(address_space_t *space, u64 virtual_address, u64 physical_address, u64 flags);
 void vm_unmap(address_space_t *space, u64 virtual_address);
 int vm_free(address_space_t *space);
