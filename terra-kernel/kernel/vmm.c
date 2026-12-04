@@ -285,23 +285,23 @@ int vm_free(address_space_t *space, vm_region_t **region, u64 base) {
  * @param virtual_address the virtual address the you want to get the physical address of
  * @return the physical address that the virtual address in this page table is allocated to
  */
-// void *get_physical_address(page_table_t ctx, u64 virtual_address) {
-//     u64 pml4t_index = (virtual_address >> 39) & 0x1FF;
-//     u64 pdpt_index = (virtual_address >> 30) & 0x1FF;
-//     u64 pd_index = (virtual_address >> 21) & 0x1FF;
-//     u64 pt_index = (virtual_address >> 12) & 0x1FF;
+void *vm_virt_to_phys(address_space_t ctx, u64 virtual_address) {
+    u64 pml4t_index = (virtual_address >> 39) & 0x1FF;
+    u64 pdpt_index = (virtual_address >> 30) & 0x1FF;
+    u64 pd_index = (virtual_address >> 21) & 0x1FF;
+    u64 pt_index = (virtual_address >> 12) & 0x1FF;
 
-//     void *pdpt_phys = (void *)(ctx.pml4t[pml4t_index] & PAGE_MASK);
-//     u64 *pdpt = (u64 *)pdpt_page;
-//     temp_map((u64)pdpt_phys);
+    void *pdpt_phys = (void *)(ctx.pml4t[pml4t_index] & PAGE_MASK);
+    u64 *pdpt = (u64 *)pdpt_page;
+    temp_map(1, (u64)pdpt_phys);
     
-//     void *pd_phys = (void *)(pdpt[pdpt_index] & PAGE_MASK);
-//     u64 *pd = (u64 *)pd_page;
-//     temp_map((u64)pd_phys);
+    void *pd_phys = (void *)(pdpt[pdpt_index] & PAGE_MASK);
+    u64 *pd = (u64 *)pd_page;
+    temp_map(2, (u64)pd_phys);
 
-//     void *pt_phys = (void *)(pd[pd_index] & PAGE_MASK);
-//     u64 *pt = (u64 *)pt_page;
-//     temp_map((u64)pt_phys);
+    void *pt_phys = (void *)(pd[pd_index] & PAGE_MASK);
+    u64 *pt = (u64 *)pt_page;
+    temp_map(3, (u64)pt_phys);
 
-//     return (void *)((pt[pt_index] & PAGE_MASK) + (virtual_address & 0xFFF));
-// }
+    return (void *)((pt[pt_index] & PAGE_MASK) + (virtual_address & 0xFFF));
+}

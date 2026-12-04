@@ -1,8 +1,9 @@
 #ifndef VMM_H
 #define VMM_H
 
-#include "utils.h"
 #include <stdbool.h>
+
+#include "utils.h"
 
 // page table flag bits:
 // 0	P (Present)	            Must be 1 or page fault occurs
