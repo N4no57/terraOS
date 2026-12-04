@@ -7,6 +7,7 @@ void *pdpt_page;
 void *pd_page;
 void *pt_page;
 
+vm_region_t kernel_region;
 
 /**
  * @param addr A virtual address
@@ -52,10 +53,23 @@ int temp_map(u8 page_level, u64 physical_address) {
     tlb_invalidate((void *)window);
 }
 
-
+extern u64 early_next_free;
 
 int vmm_init() {
     // this has to take the kernel address space and finalize it
+    kernel_space.regions = &kernel_region;
+
+    // mark kernel space as TAKEN
+    kernel_region = (vm_region_t){
+        .base = KERNEL_BASE,
+        .size = early_next_free - KERNEL_BASE,
+        .flags = 0x3,
+
+        .previous = NULL,
+        .next = NULL
+    };
+
+
 }
 
 // allocate (reserves) a region of virtual address space
