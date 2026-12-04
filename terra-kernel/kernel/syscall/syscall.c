@@ -10,6 +10,8 @@
 void sys_exit();
 void sys_write(int fd, const void *buf, size_t count);
 
+u64 syscall_stack = 0;
+
 void syscall_handler(u64 syscall, u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
     switch (syscall) {
         case SYS_EXIT:
@@ -66,8 +68,6 @@ void enable_syscall() {
     u64 SFMASK_MSR_VAL = 0;
     write_msr(SFMASK_MSR, SFMASK_MSR_VAL);
 }
-
-extern u64 syscall_stack;
 
 void syscall_init() {
     enable_syscall();
