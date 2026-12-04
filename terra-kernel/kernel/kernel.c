@@ -216,22 +216,31 @@ void sse_init() {
 }
 
 void paging_init() {
-    pml4t = early_alloc_page();
+    kernel_space.is_kernel = true; 
+
+    // allocate page table window pages
+    pdpt_page = early_alloc_page();
+    pd_page = early_alloc_page();
+    pt_page = early_alloc_page();
+
+
+    // set up paging
+    kernel_space.pml4t = early_alloc_page();
     u64 *pdpt = early_alloc_page();
     u64 *pdt = early_alloc_page();
     u64 *pt = early_alloc_page();
 
-    memset(pml4t, 0, PAGE_SIZE);
+    memset(kernel_space.pml4t, 0, PAGE_SIZE);
     memset(pdpt, 0, PAGE_SIZE);
     memset(pdt, 0, PAGE_SIZE);
     memset(pt, 0, PAGE_SIZE);
 
-    u64 pml4_phys = early_v2p(pml4t);
+    u64 pml4_phys = early_v2p(kernel_space.pml4t);
     u64 pdpt_phys = early_v2p(pdpt);
     u64 pdt_phys = early_v2p(pdt);
     u64 pt_phys = early_v2p(pt);
 
-    pml4t[511] = pdpt_phys | 0x03; // present + writable
+    kernel_space.pml4t[511] = pdpt_phys | 0x03; // present + writable
     pdpt[510] = pdt_phys | 0x03;     // present + writable
     pdt[0] = pt_phys | 0x03;       // present + writable
 
