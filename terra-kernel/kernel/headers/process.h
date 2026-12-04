@@ -3,6 +3,7 @@
 
 #include "utils.h"
 #include "filesystem.h"
+#include "vmm.h"
 
 struct regs {
     u64 rax;
@@ -24,7 +25,7 @@ struct regs {
 };
 
 struct task {
-    u64 *pml4t;
+    address_space_t space;
     struct regs regs;
     u32 pid;
     u8 state;
