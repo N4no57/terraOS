@@ -44,7 +44,7 @@ void pmm_init(bios_mmap_entry *mmap, u64 mmap_count) {
 /**
  * @return a pointer to the start of a page aligned 4KiB block of memory
  */
-void* pmm_alloc() {
+void* pmm_alloc_frame() {
     for (u64 i = 0; i < mem_bitmap_bit_size; i++) {
         u64 array_index = i / 8;
         u8 bit_offset = i % 8;
@@ -59,7 +59,7 @@ void* pmm_alloc() {
 /**
  * @param block A pointer to an allocated 4KiB memory block
  */
-void pmm_free(void* block) {
+void pmm_free_frame(void* block) {
     u64 page_index = (u64)block / PAGE_SIZE;
     if (page_index >= mem_bitmap_bit_size) return; // safety check
     u64 array_index = page_index / 8;
