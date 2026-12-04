@@ -21,14 +21,8 @@ u64 early_v2p(void* v);
 extern u8 __bss_end[];
 
 u16 *VGA_MEMORY = (u16*)(KERNEL_BASE + 0xB8000);
-
-u64 *pml4t = NULL; // this is the base kernel pml4t
-void *heap_start = 0;
-void *heap_end = 0;
-
-u64 syscall_stack = 0;
-
-static u64 early_next_free;
+address_space_t kernel_space; // this is the base kernel pml4t
+u64 early_next_free;
 
 void *early_alloc_page();
 
