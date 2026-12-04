@@ -20,9 +20,9 @@ u64 early_v2p(void* v);
 
 extern u8 __bss_end[];
 
-u16 *VGA_MEMORY = (u16*)(KERNEL_BASE + 0xB8000);
-address_space_t kernel_space; // this is the base kernel pml4t
+u16 *VGA_MEMORY;
 u64 early_next_free;
+address_space_t kernel_space; // this is the base kernel pml4t
 
 void *early_alloc_page();
 
@@ -88,6 +88,12 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     // core init phase
     pmm_init(mmap, mmap_count);
     vmm_init();
+
+
+    // TODO move to dedicated function
+    memset(VGA_MEMORY, 0, 0x8000);
+    // end todo
+
 
     heap_init();
 
