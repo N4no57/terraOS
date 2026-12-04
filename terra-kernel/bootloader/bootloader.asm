@@ -137,11 +137,6 @@ end32:
 
 [BITS 64]
 entry64:
-    mov rsp, 0xFFFFFFFF80000000 + 0x21000 + 0x1FFF ; set the stack at the top of the 2MB page we mapped in protected mode
-    and rsp, -16
-    sub rsp, 8
-    mov rbp, rsp
-
     mov rdi, 0xFFFFFFFF80000000 + 0x21000
     mov rsi, [mmap_entry_count]
 
