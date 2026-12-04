@@ -28,13 +28,13 @@ void *early_alloc_page();
 
 void move_mmap(bios_mmap_entry **mmap, u64 mmap_count) {
     u64 mmap_size = sizeof(bios_mmap_entry) * mmap_count;
-    u64 page_count = (mmap_size + 4096 - 1) / 4096;
+    u64 page_count = (mmap_size + PAGE_SIZE - 1) / PAGE_SIZE;
     void *start = early_alloc_page();
     for (u64 i = 0; i < page_count - 1; i++) { // allocate memory for the mmap entries
         early_alloc_page();
     }
 
-    memcpy(start, (void *)*mmap, mmap_count * sizeof(u64));
+    memcpy(start, (void *)*mmap, mmap_count * sizeof(bios_mmap_entry));
     *mmap = start;
 }
 
