@@ -90,7 +90,7 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     descriptor_init();
     idt_init();
-    paging_init(); // TODO
+    paging_init();
 
     // core init phase
     pmm_init(mmap, mmap_count);
@@ -223,35 +223,38 @@ void sse_init() {
 }
 
 void paging_init() {
-    // pml4t = alloc_page();
-    // u64 *pdpt = alloc_page();
-    // u64 *pdt = alloc_page();
-    // u64 *pt = alloc_page();
+    pml4t = early_alloc_page();
+    u64 *pdpt = early_alloc_page();
+    u64 *pdt = early_alloc_page();
+    u64 *pt = early_alloc_page();
 
-    // memset(pml4t, 0, PAGE_SIZE);
-    // memset(pdpt, 0, PAGE_SIZE);
-    // memset(pdt, 0, PAGE_SIZE);
-    // memset(pt, 0, PAGE_SIZE);
+    memset(pml4t, 0, PAGE_SIZE);
+    memset(pdpt, 0, PAGE_SIZE);
+    memset(pdt, 0, PAGE_SIZE);
+    memset(pt, 0, PAGE_SIZE);
 
-    // u64 pml4_phys = v2p(pml4t);
-    // u64 pdpt_phys = v2p(pdpt);
-    // u64 pdt_phys = v2p(pdt);
-    // u64 pt_phys = v2p(pt);
+    u64 pml4_phys = v2p(pml4t);
+    u64 pdpt_phys = v2p(pdpt);
+    u64 pdt_phys = v2p(pdt);
+    u64 pt_phys = v2p(pt);
 
-    // pml4t[511] = pdpt_phys | 0x03; // present + writable
-    // pdpt[510] = pdt_phys | 0x03;     // present + writable
-    // pdt[0] = pt_phys | 0x03;       // present + writable
+    pml4t[511] = pdpt_phys | 0x03; // present + writable
+    pdpt[510] = pdt_phys | 0x03;     // present + writable
+    pdt[0] = pt_phys | 0x03;       // present + writable
 
-    // for (u64 i = 0; i < 512; i++) {
-    //     pt[i] = (i * PAGE_SIZE) | 0x03; // present + writable
-    // }
+    u64 page_count = early_next_free - (u64)KERNEL_BASE;
+    page_count /= PAGE_SIZE;
 
-    // __asm__ volatile (
-    //     "mov %0, %%cr3\n\t" // load PML4T physical address into CR3
-    //     :
-    //     : "r"(pml4_phys)
-    //     : "memory"
-    // );
+    for (u64 i = 0; i < page_count; i++) {
+        pt[i] = (i * PAGE_SIZE) | 0x03; // present + writable
+    }
+
+    __asm__ volatile (
+        "mov %0, %%cr3\n\t" // load PML4T physical address into CR3
+        :
+        : "r"(pml4_phys)
+        : "memory"
+    );
 }
 
 u64 v2p(void* v) { // only use this for kernel addresses otherwise it will return the wrong value
