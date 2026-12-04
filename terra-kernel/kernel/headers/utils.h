@@ -63,6 +63,5 @@ u32 ind(u16 port);
 u64 inq(u16 port);
 
 extern u16 *VGA_MEMORY;
-extern address_space_t kernel_space;
 
 #endif

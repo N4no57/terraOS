@@ -4,6 +4,8 @@
 #include "headers/pmm.h"
 #include "headers/vmm.h"
 
+extern address_space_t kernel_space;
+
 #define MIN_CHUNK_SIZE sizeof(struct heapchunk_t) + 4
 
 void *heap_start;

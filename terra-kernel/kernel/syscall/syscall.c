@@ -2,6 +2,8 @@
 #include "../headers/vmm.h"
 #include "../headers/kheap.h"
 
+extern address_space_t kernel_space;
+
 // time to do actual syscalls
 #define SYS_EXIT    0
 #define SYS_WRITE   1
