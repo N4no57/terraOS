@@ -4,6 +4,8 @@ u8 *mem_bitmap = NULL;
 size_t mem_bitmap_size = 0; // in bytes
 size_t mem_bitmap_bit_size = 0; // in bits
 
+extern u64 early_next_free;
+
 void pmm_init(bios_mmap_entry *mmap, u64 mmap_count) {
     u64 last_usable_end = 0;
     u64 usable_ram = 0;
@@ -34,7 +36,7 @@ void pmm_init(bios_mmap_entry *mmap, u64 mmap_count) {
     }
 
     // tell the pmm that the space allocated by the page table to the kernel is in fact not usable
-    for (u64 i = 0; i < (KERNEL_END - KERNEL_BASE + PAGE_SIZE - 1) / PAGE_SIZE; i++) {
+    for (u64 i = 0; i < (early_next_free - KERNEL_BASE + PAGE_SIZE - 1) / PAGE_SIZE; i++) {
         u64 array_index = i / 8;
         u8 bit_offset = i % 8;
         mem_bitmap[array_index] |= (1 << bit_offset);
