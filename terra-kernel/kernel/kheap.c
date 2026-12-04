@@ -23,12 +23,11 @@ struct heapchunk_t {
 static struct heapinfo_t heap;
 
 extern address_space_t kernel_space;
-extern u64 early_next_free;
 
 void heap_init(void) {
     // allocate heap space (32 KiB)
     vm_region_t heap_space = {
-        .base = early_next_free,
+        .base = kernel_space.regions->base + kernel_space.regions->size,
         .size = 0x8000,
         .flags = 0x3,
         .next = NULL
@@ -53,7 +52,7 @@ void heap_init(void) {
 }
 
 void* kalloc(size_t size) {
-    size = (size + 15) & ~0x10;
+    size = (size + 0xF) & (~0x1F);
 
     if (size > heap.avail) {
         return NULL;
