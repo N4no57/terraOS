@@ -87,9 +87,9 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     // core init phase
     pmm_init(mmap, mmap_count);
-    // vmm_init();
+    vmm_init();
 
-    // heap_init();
+    heap_init();
 
     syscall_init();
 
