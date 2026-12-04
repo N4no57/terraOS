@@ -285,13 +285,13 @@ int vm_free(address_space_t *space, vm_region_t **region, u64 base) {
  * @param virtual_address the virtual address the you want to get the physical address of
  * @return the physical address that the virtual address in this page table is allocated to
  */
-void *vm_virt_to_phys(address_space_t ctx, u64 virtual_address) {
+void *vm_virt_to_phys(address_space_t *space, u64 virtual_address) {
     u64 pml4t_index = (virtual_address >> 39) & 0x1FF;
     u64 pdpt_index = (virtual_address >> 30) & 0x1FF;
     u64 pd_index = (virtual_address >> 21) & 0x1FF;
     u64 pt_index = (virtual_address >> 12) & 0x1FF;
 
-    void *pdpt_phys = (void *)(ctx.pml4t[pml4t_index] & PAGE_MASK);
+    void *pdpt_phys = (void *)(space->pml4t[pml4t_index] & PAGE_MASK);
     u64 *pdpt = (u64 *)pdpt_page;
     temp_map(1, (u64)pdpt_phys);
     
