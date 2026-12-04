@@ -1,4 +1,6 @@
 #include "../headers/utils.h"
+#include "../headers/vmm.h"
+#include "../headers/kheap.h"
 
 // time to do actual syscalls
 #define SYS_EXIT    0
@@ -69,7 +71,20 @@ void enable_syscall() {
     write_msr(SFMASK_MSR, SFMASK_MSR_VAL);
 }
 
+extern address_space_t kernel_space;
+
 void syscall_init() {
     enable_syscall();
-    // syscall_stack = ;
+
+    vm_region_t *syscall_stack_region = kalloc(sizeof(vm_region_t));
+    *syscall_stack_region = (vm_region_t){
+        .base = kernel_space.regions->base + kernel_space.regions->size,
+        .size = 0x4000,
+        .flags = 0x3,
+    };
+
+    vm_alloc(&kernel_space, syscall_stack_region);
+    vm_map_region(&kernel_space, syscall_stack_region);
+
+    syscall_stack = syscall_stack_region->base;
 }
