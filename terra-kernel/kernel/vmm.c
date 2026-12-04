@@ -10,6 +10,7 @@ void *pd_page;
 void *pt_page;
 
 vm_region_t kernel_region;
+vm_region_t vga_region;
 
 /**
  * @param addr A virtual address
@@ -65,8 +66,26 @@ int vmm_init() {
         .size = early_next_free - KERNEL_BASE,
         .flags = 0x3,
 
+        .next = &vga_region
+    };
+
+    // allocate and map VGA memory
+    VGA_MEMORY = (u16 *)(KERNEL_BASE + 0xB8000);
+
+    vga_region = (vm_region_t){
+        .base = (u64)VGA_MEMORY,
+        .size = 0x8000,
+        .flags = 0x3,
+
         .next = NULL
     };
+
+    u64 page_count = vga_region.size / PAGE_SIZE;
+    for (u64 i = 0; i < page_count; i++) {
+        u64 page_offset = i * PAGE_SIZE;
+
+        vm_map(&kernel_space, vga_region.base + page_offset, 0xB8000 + page_offset, vga_region.flags);
+    }
 
     return 0;
 }
