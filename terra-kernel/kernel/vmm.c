@@ -1,8 +1,8 @@
 #include "headers/vmm.h"
 #include "headers/pmm.h"
 
-// TODO sum shit thats sophisticated or sum
 extern address_space_t kernel_space;
+extern u64 early_next_free;
 
 // pages to allocate each level of the page table except pml4t
 void *pdpt_page;
@@ -15,7 +15,7 @@ vm_region_t vga_region;
 /**
  * @param addr A virtual address
  */
-void tlb_invalidate(void *addr) {
+static void tlb_invalidate(void *addr) {
     __asm__ volatile("invlpg (%0)" :: "r"(addr) : "memory");
 }
 
@@ -24,7 +24,7 @@ void tlb_invalidate(void *addr) {
 // 2 = pd
 // 3 = pt
 // maps page table entry to designated window
-int temp_map(u8 page_level, u64 physical_address) {
+static int temp_map(u8 page_level, u64 physical_address) {
     u64 window;
     switch (page_level) {
         case 0:
@@ -53,8 +53,6 @@ int temp_map(u8 page_level, u64 physical_address) {
     pt[pt_index] = physical_address | 0x13;
     tlb_invalidate((void *)window);
 }
-
-extern u64 early_next_free;
 
 int vmm_init() {
     // this has to take the kernel address space and finalize it
@@ -92,7 +90,7 @@ int vmm_init() {
 
 // region is the region we want to check inside of
 // range is the address range we want to ensure is not inside
-bool inside_region(vm_region_t *region, vm_region_t *range) {
+static bool inside_region(vm_region_t *region, vm_region_t *range) {
     u64 region_base = region->base;
     u64 region_end = region_base + region->size;
     u64 range_base = range->base;
@@ -138,6 +136,42 @@ int vm_alloc(address_space_t *space, vm_region_t *region) {
     // don't matter
     // TODO for later
     return -0x20;
+}
+
+int vm_free(address_space_t *space, vm_region_t **region, u64 base) {
+    // simple find and free function
+    if (base % PAGE_SIZE != 0) return 0x10;
+
+    vm_region_t *space_region = space->regions;
+
+    // early exit check
+    if (space_region->base == base) { // well... that was easy
+        // where this lives is unknown and outside of this functions paycheck
+        *region = space_region;
+        space->regions = space_region->next;
+        return 0;
+    }
+
+    vm_region_t *previous = space_region;
+    space_region = space_region->next;
+    bool region_found = false;
+
+    while (space_region != NULL) {
+        if (space_region->base == base) {
+            region_found = true;
+            break;
+        }
+
+        previous = space_region;
+        space_region = space_region->next;
+    }
+
+    if (!region_found) return 404;
+
+    *region = space_region;
+    previous->next = space_region->next;
+
+    return 0;
 }
 
 /**
@@ -265,40 +299,26 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
     }
 }
 
-int vm_free(address_space_t *space, vm_region_t **region, u64 base) {
-    // simple find and free function
-    if (base % PAGE_SIZE != 0) return 0x10;
+void vm_map_region(address_space_t *space, vm_region_t *region) {
+    // TODO make this function non-reliant on vm_map()
 
-    vm_region_t *space_region = space->regions;
-
-    // early exit check
-    if (space_region->base == base) { // well... that was easy
-        // where this lives is unknown and outside of this functions paycheck
-        *region = space_region;
-        space->regions = space_region->next;
-        return 0;
+    u64 page_count = region->size / PAGE_SIZE;
+    for (u64 i = 0; i < page_count; i++) {
+        u64 page_offset = i * PAGE_SIZE;
+        
+        void *address = pmm_alloc_frame();
+        vm_map(space, region->base + page_offset, (u64)address, region->flags);
     }
+}
 
-    vm_region_t *previous = space_region;
-    space_region = space_region->next;
-    bool region_found = false;
+void vm_unmap_region(address_space_t *space, vm_region_t *region) {
+    // TODO make this function non-reliant on vm_unmap()
 
-    while (space_region != NULL) {
-        if (space_region->base == base) {
-            region_found = true;
-            break;
-        }
-
-        previous = space_region;
-        space_region = space_region->next;
+    u64 page_count = region->size / PAGE_SIZE;
+    for (u64 i = 0; i < page_count; i++) {
+        u64 page_offset = i * PAGE_SIZE;
+        vm_unmap(space, region->base + page_offset);
     }
-
-    if (!region_found) return 404;
-
-    *region = space_region;
-    previous->next = space_region->next;
-
-    return 0;
 }
 
 /**

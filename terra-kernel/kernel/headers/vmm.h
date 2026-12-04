@@ -40,9 +40,16 @@ typedef struct {
 int vmm_init();
 
 int vm_alloc(address_space_t *space, vm_region_t *region);
+int vm_free(address_space_t *space, vm_region_t **region, u64 base);
+
+// explicit control mapping functions
 void vm_map(address_space_t *space, u64 virtual_address, u64 physical_address, u64 flags);
 void vm_unmap(address_space_t *space, u64 virtual_address);
-int vm_free(address_space_t *space, vm_region_t **region, u64 base);
+
+// automatic mapping functions
+void vm_map_region(address_space_t *space, vm_region_t *region);
+void vm_unmap_region(address_space_t *space, vm_region_t *region);
+
 void *vm_virt_to_phys(address_space_t *space, u64 virtual_address);
 
 #endif
