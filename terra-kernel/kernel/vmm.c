@@ -65,17 +65,58 @@ int vmm_init() {
         .size = early_next_free - KERNEL_BASE,
         .flags = 0x3,
 
-        .previous = NULL,
         .next = NULL
     };
 
+    return 0;
+}
 
+// region is the region we want to check inside of
+// range is the address range we want to ensure is not inside
+bool inside_region(vm_region_t *region, vm_region_t *range) {
+    u64 region_base = region->base;
+    u64 region_end = region_base + region->size;
+    u64 range_base = range->base;
+    u64 range_end = range_base + range->size;
+
+    if (region_base == range_base) return true;
+    if (range_base < region_base && range_end >= region_base) return true;
+    if (range_base > region_base && region_end >= region_base) return true;
+
+    return false;
 }
 
 // allocate (reserves) a region of virtual address space
-// 
-int vm_alloc(address_space_t *space, vm_region_t *region, bool strict) {
+// inserts this space at the start of the linked list 
+int vm_alloc(address_space_t *space, vm_region_t *region) {
+    if (region->size == 0) return 0x10;
+    if (region->base % PAGE_SIZE != 0) return 0x11;
 
+    region->size += PAGE_SIZE - 1;
+    region->size &= (-PAGE_SIZE);
+    
+    // the easy part: being given a desired memory address
+    if (region->base != 0) {
+        vm_region_t *space_region = space->regions;
+
+        // traverse linked list and find a free region that includes the desired base
+        // and check the regions size by searching for the base above that's closest so the base found
+        while (space_region != NULL) {
+            if (inside_region(space_region, region)) return -1;
+            space_region = space_region->next;
+        }
+
+        // compute its size, chop chop, and have a region of desired base and size
+
+        region->next = space->regions;
+        space->regions = region;
+    }
+
+    // the hard part
+    // what the FUCK is a valid "free" memory region? idk... what?
+    // don't matter
+    // TODO for later
+    return -0x20;
 }
 
 /**
