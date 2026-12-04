@@ -1,7 +1,11 @@
 #include <stdbool.h>
+
 #include "headers/kheap.h"
 
 #define MIN_CHUNK_SIZE sizeof(struct heapchunk_t) + 4
+
+void *heap_start;
+void *heap_end;
 
 struct heapinfo_t {
     struct heapchunk_t *start;
@@ -17,6 +21,11 @@ struct heapchunk_t {
 static struct heapinfo_t heap;
 
 void heap_init(void) {
+    // allocate heap space
+    // heap_start = ;  //
+    // heap_end = ;    //
+
+    // set up heap space
     heap.start = (struct heapchunk_t*)heap_start;
     heap.avail = (u64)heap_end - (u64)heap_start;
 
@@ -26,7 +35,7 @@ void heap_init(void) {
 }
 
 void* kalloc(size_t size) {
-    size = (size + 15) & ~15;
+    size = (size + 15) & ~0x10;
 
     if (size > heap.avail) {
         return NULL;
