@@ -1,6 +1,7 @@
 #include <stdbool.h>
 
 #include "headers/kheap.h"
+#include "headers/pmm.h"
 #include "headers/vmm.h"
 
 #define MIN_CHUNK_SIZE sizeof(struct heapchunk_t) + 4
@@ -29,12 +30,21 @@ void heap_init(void) {
     vm_region_t heap_space = {
         .base = early_next_free,
         .size = 0x8000,
-        .flags = 0,
+        .flags = 0x3,
         .next = NULL
     };
 
     // how to allocate to specific region but not specific base address... hmmmmm
     vm_alloc(&kernel_space, &heap_space);
+
+    // map heap space
+    u64 page_count = heap_space.size / PAGE_SIZE;
+    for (u64 i = 0; i < page_count; i++) {
+        u64 page_offset = i * PAGE_SIZE;
+        
+        void *address = pmm_alloc_frame();
+        vm_map(&kernel_space, heap_space.base + page_offset, (u64)address, heap_space.flags);
+    }
 
     heap_start = (void *)heap_space.base;
     heap_end = (void *)(heap_start + heap_space.size);
