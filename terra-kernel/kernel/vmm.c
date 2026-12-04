@@ -317,7 +317,10 @@ void vm_unmap_region(address_space_t *space, vm_region_t *region) {
     u64 page_count = region->size / PAGE_SIZE;
     for (u64 i = 0; i < page_count; i++) {
         u64 page_offset = i * PAGE_SIZE;
+
+        void *address = vm_virt_to_phys(space, region->base + page_offset);
         vm_unmap(space, region->base + page_offset);
+        pmm_free_frame(address);
     }
 }
 
