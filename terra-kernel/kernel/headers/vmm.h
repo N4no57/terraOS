@@ -24,12 +24,20 @@ typedef struct {
     u64 base;
     u64 size;
     u64 flags;
+
+    vm_region_t *previous;
+    vm_region_t *next;
 } vm_region_t;
 
 typedef struct {
     u64 *pml4t;
+
+    vm_region_t *regions;
+
     bool is_kernel;
 } address_space_t;
+
+int vmm_init();
 
 int vm_alloc(address_space_t *space, vm_region_t *region);
 void vm_map(address_space_t *space, u64 virtual_address, u64 physical_address, u64 flags);

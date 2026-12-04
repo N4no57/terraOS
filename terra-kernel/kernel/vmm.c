@@ -52,6 +52,18 @@ int temp_map(u8 page_level, u64 physical_address) {
     tlb_invalidate((void *)window);
 }
 
+
+
+int vmm_init() {
+    // this has to take the kernel address space and finalize it
+}
+
+// allocate (reserves) a region of virtual address space
+// 
+int vm_alloc(address_space_t *space, vm_region_t *region) {
+
+}
+
 /**
  * @param ctx a pointer to the page table to be modified with some metadata
  * @param virtual_address address to which you want to map a physical address to
