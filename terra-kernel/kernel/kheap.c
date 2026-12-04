@@ -1,6 +1,7 @@
 #include <stdbool.h>
 
 #include "headers/kheap.h"
+#include "headers/vmm.h"
 
 #define MIN_CHUNK_SIZE sizeof(struct heapchunk_t) + 4
 
@@ -20,10 +21,23 @@ struct heapchunk_t {
 
 static struct heapinfo_t heap;
 
+extern address_space_t kernel_space;
+extern u64 early_next_free;
+
 void heap_init(void) {
-    // allocate heap space
-    // heap_start = ;  //
-    // heap_end = ;    //
+    // allocate heap space (32 KiB)
+    vm_region_t heap_space = {
+        .base = early_next_free,
+        .size = 0x8000,
+        .flags = 0,
+        .next = NULL
+    };
+
+    // how to allocate to specific region but not specific base address... hmmmmm
+    vm_alloc(&kernel_space, &heap_space);
+
+    heap_start = (void *)heap_space.base;
+    heap_end = (void *)(heap_start + heap_space.size);
 
     // set up heap space
     heap.start = (struct heapchunk_t*)heap_start;
