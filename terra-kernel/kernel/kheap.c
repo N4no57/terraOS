@@ -22,7 +22,6 @@ struct heapchunk_t {
 
 static struct heapinfo_t heap;
 static vm_region_t heap_space;
-extern address_space_t kernel_space;
 
 void heap_init(void) {
     // allocate heap space (32 KiB)

@@ -71,8 +71,6 @@ void enable_syscall() {
     write_msr(SFMASK_MSR, SFMASK_MSR_VAL);
 }
 
-extern address_space_t kernel_space;
-
 void syscall_init() {
     enable_syscall();
 

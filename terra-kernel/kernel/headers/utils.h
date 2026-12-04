@@ -63,8 +63,6 @@ u32 ind(u16 port);
 u64 inq(u16 port);
 
 extern u16 *VGA_MEMORY;
-
-extern u64 *pml4t; // kernel page table
-extern u64 temp_page; // place where temporary page mappings go
+extern address_space_t kernel_space;
 
 #endif

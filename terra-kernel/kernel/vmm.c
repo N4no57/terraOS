@@ -1,7 +1,6 @@
 #include "headers/vmm.h"
 #include "headers/pmm.h"
 
-extern address_space_t kernel_space;
 extern u64 early_next_free;
 
 // pages to allocate each level of the page table except pml4t
