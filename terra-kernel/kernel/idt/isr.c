@@ -2,12 +2,12 @@
 #include "../headers/fdc.h"
 
 // Video memory for debug output
-static volatile unsigned short *video = (volatile unsigned short *)(0xFFFFFFFF80000000 + 0xB8000);
+extern u16 *VGA_MEMORY;
 
 #define SCREEN_WIDTH 80
 
 static void print_at(const char *str, int x, int y, unsigned char color) {
-    volatile unsigned short *pos = video + (y * SCREEN_WIDTH) + x;
+    volatile unsigned short *pos = VGA_MEMORY + (y * SCREEN_WIDTH) + x;
     while (*str) {
         *pos++ = (color << 8) | *str++;
     }
