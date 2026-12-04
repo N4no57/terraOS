@@ -21,12 +21,12 @@ extern void *pdpt_page;
 extern void *pd_page;
 extern void *pt_page;
 
-typedef struct {
+typedef struct vm_region_t {
     u64 base;
     u64 size;
     u64 flags;
 
-    vm_region_t *next;
+    struct vm_region_t *next;
 } vm_region_t;
 
 typedef struct {
