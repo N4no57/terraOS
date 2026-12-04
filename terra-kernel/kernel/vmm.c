@@ -99,8 +99,8 @@ bool inside_region(vm_region_t *region, vm_region_t *range) {
     u64 range_end = range_base + range->size;
 
     if (region_base == range_base) return true;
-    if (range_base < region_base && range_end >= region_base) return true;
-    if (range_base > region_base && region_end >= region_base) return true;
+    if (range_base < region_base && range_end > region_base) return true;
+    if (range_base > region_base && region_end > range_base) return true;
 
     return false;
 }
@@ -129,6 +129,8 @@ int vm_alloc(address_space_t *space, vm_region_t *region) {
 
         region->next = space->regions;
         space->regions = region;
+
+        return 0;
     }
 
     // the hard part
