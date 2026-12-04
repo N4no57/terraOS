@@ -205,7 +205,7 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
 
     pt[pt_index] = 0;
 
-    pmm_free(pte);
+    pmm_free_frame(pte);
 
     bool empty = true;
     for (u16 i = 0; i < 512; i++) {
@@ -216,7 +216,7 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
     }
 
     if (empty) {
-        pmm_free(pt_phys);
+        pmm_free_frame(pt_phys);
     }
 
     empty = true;
@@ -228,7 +228,7 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
     }
 
     if (empty) {
-        pmm_free(pd_phys);
+        pmm_free_frame(pd_phys);
     }
 
     empty = true;
@@ -240,7 +240,7 @@ void vm_unmap(address_space_t *space, u64 virtual_address) {
     }
 
     if (empty) {
-        pmm_free(pdpt_phys);
+        pmm_free_frame(pdpt_phys);
     }
 }
 
