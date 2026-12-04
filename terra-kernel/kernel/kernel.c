@@ -16,7 +16,7 @@ void cpu_early_init();
 void descriptor_init();
 void sse_init();
 void paging_init();
-u64 v2p(void* v);
+u64 early_v2p(void* v);
 
 extern u8 __bss_end[];
 
@@ -232,10 +232,10 @@ void paging_init() {
     memset(pdt, 0, PAGE_SIZE);
     memset(pt, 0, PAGE_SIZE);
 
-    u64 pml4_phys = v2p(pml4t);
-    u64 pdpt_phys = v2p(pdpt);
-    u64 pdt_phys = v2p(pdt);
-    u64 pt_phys = v2p(pt);
+    u64 pml4_phys = early_v2p(pml4t);
+    u64 pdpt_phys = early_v2p(pdpt);
+    u64 pdt_phys = early_v2p(pdt);
+    u64 pt_phys = early_v2p(pt);
 
     pml4t[511] = pdpt_phys | 0x03; // present + writable
     pdpt[510] = pdt_phys | 0x03;     // present + writable
@@ -256,6 +256,6 @@ void paging_init() {
     );
 }
 
-u64 v2p(void* v) { // only use this for kernel addresses otherwise it will return the wrong value
+u64 early_v2p(void* v) { // only use this for kernel addresses otherwise it will return the wrong value
     return (u64)v - KERNEL_BASE;
 }
