@@ -59,6 +59,31 @@ void* pmm_alloc_frame() {
 }
 
 /**
+ * @return a pointer to the start of an array of page aligned 4KiB blocks of memory
+ */
+void* pmm_alloc_frames(u64 n) {
+    for (u64 i = 0; i < mem_bitmap_bit_size - n; i++) {
+        u64 array_i_s = i / 8;
+        u8 bit_off_s = i % 8;
+
+        u64 array_i_e = (i + n) / 8;
+        u8 bit_off_e = (i + n) % 8;
+
+        if ((mem_bitmap[array_i_s] & (1 << bit_off_s)) != 0) continue;
+        if ((mem_bitmap[array_i_e] & (1 << bit_off_e)) != 0) continue;
+
+        for (u64 j = 0; j < n; j++) {
+            u64 array_index = j / 8;
+            u8 bit_offset = j % 8;
+            mem_bitmap[array_index] |= (1 << bit_offset); // mark used
+        }
+
+        return (void*)(i * PAGE_SIZE); // return physical address
+    }
+    return NULL; // out of memory
+}
+
+/**
  * @param block A pointer to an allocated 4KiB memory block
  */
 void pmm_free_frame(void* block) {
