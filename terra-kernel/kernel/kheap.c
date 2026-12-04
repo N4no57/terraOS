@@ -21,12 +21,12 @@ struct heapchunk_t {
 }__attribute__((aligned(16)));
 
 static struct heapinfo_t heap;
-
+static vm_region_t heap_space;
 extern address_space_t kernel_space;
 
 void heap_init(void) {
     // allocate heap space (32 KiB)
-    vm_region_t heap_space = {
+    heap_space = (vm_region_t){
         .base = kernel_space.regions->base + kernel_space.regions->size,
         .size = 0x8000,
         .flags = 0x3,
