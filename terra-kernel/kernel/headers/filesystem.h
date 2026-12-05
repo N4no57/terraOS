@@ -61,7 +61,7 @@ int fs_mount(BlockDevice *device);
 int vol_table_init();
 int register_volume(VolumeEntry *entry);
 int unregister_volume(id volume_id);
-void *get_volume(id volume_id);
+VolumeEntry *get_volume(id volume_id);
 
 int fd_init(fd_table *table);
 int fd_add(fd_table *table, id fid);

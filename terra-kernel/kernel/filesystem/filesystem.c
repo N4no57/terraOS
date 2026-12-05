@@ -132,10 +132,10 @@ int unregister_volume(id volume_id) {
     return 0;
 }
 
-void *get_volume(id volume_id) {
+VolumeEntry *get_volume(id volume_id) {
     for (u64 i = 0; i < volume_table.length; i++) {
         if (volume_table.entries[i].id == volume_id) {
-            return volume_table.entries[i].volume;
+            return &volume_table.entries[i];
         }
     }
     return NULL; // Device not found
