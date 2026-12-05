@@ -12,27 +12,51 @@ extern address_space_t kernel_space;
 #define SYS_CLOSE   4
 
 void sys_exit();
+int sys_open(const char *filename, int flags, u64 mode);
+void sys_read(int fd, void *buf, size_t count);
 void sys_write(int fd, const void *buf, size_t count);
+void sys_close(int fd);
 
 u64 syscall_stack = 0;
 
 void syscall_handler(u64 syscall, u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
+    u64 retval = 0;
+
     switch (syscall) {
         case SYS_EXIT:
             sys_exit();
             break;
+        case SYS_READ:
+            sys_read(arg_0, (void *)arg_1, arg_2);
+            break;
         case SYS_WRITE:
             sys_write(arg_0, (void *)arg_1, arg_2);
+            break;
+        case SYS_OPEN:
+            retval = (u64)sys_open((void *)arg_0, arg_1, arg_2);
+            break;
+        case SYS_CLOSE:
+            sys_close(arg_0);
             break;
         default:
             break;
     }
+
+    return retval;
 }
 
 void sys_exit() {
     while (1) {
         __asm__ volatile ("hlt");
     }
+}
+
+int sys_open(const char *filename, int flags, u64 mode) {
+    
+}
+
+void sys_read(int fd, void *buf, size_t count) {
+
 }
 
 void sys_write(int fd, const void *buf, size_t count) {
@@ -50,6 +74,10 @@ void sys_write(int fd, const void *buf, size_t count) {
     }
 
     return;
+}
+
+void sys_close(int fd) {
+
 }
 
 extern void syscall_stub();

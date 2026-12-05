@@ -154,6 +154,9 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     };
 
     vm_alloc(&user_program.space, user_pml4t);
+
+    user_program.space.pml4t = (u64 *)user_pml4t->base;
+
     vm_map(&kernel_space, (u64)user_program.space.pml4t, (u64)user_pml4_phys, 0x3);
 
     memcpy(user_program.space.pml4t, kernel_space.pml4t, 0x1000);
