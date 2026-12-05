@@ -1,6 +1,6 @@
 #include "../headers/elf_parser.h"
 #include "../headers/vmm.h"
-#include "../headers/pmm.h"
+#include "../headers/kheap.h"
 
 static u8 magic[4] = {0x7F, 'E', 'L', 'F'};
 
@@ -51,21 +51,35 @@ u32 load_elf(struct task *task, void *elf_data) {
             u64 page_count = (end - start) / PAGE_SIZE;
             u16 page_flags = 0x5;
             if (flags & PF_W) page_flags |= 0x2;
-            for (u64 j = 0; j < page_count; j++) {
-                // void *phys_addr = pmm_alloc(); // TODO
-                // map_page(&task->space, ((va_start & ~0xFFF) + 0x1000 * j), (u64)phys_addr, page_flags);
-            }
+
+            vm_region_t *user_section = kalloc(sizeof(vm_region_t));
+            *user_section = (vm_region_t){
+                .base = start,
+                .size = page_count * PAGE_SIZE,
+                .flags = page_flags
+            };
+
+            vm_alloc(&task->space, user_section);
+            vm_map_region(&task->space, user_section);
 
             memcpy((void *)(va_start), elf_data + offset, f_size);
         }
     }
 
     u64 entry = ehdr->e_entry;
-
-    // void *user_stack_phys = pmm_alloc();
     u64 user_stack = 0x700000000000; // rsp starts here then goes downwards
-    // which will be very very weird to map but for now using just one page I can easily just do some minus magic
-    // map_page(&task->space, user_stack - PAGE_SIZE, (u64)user_stack_phys, 0x7);
+
+    u64 stack_size = 4; // in pages
+
+    vm_region_t *user_stack_region = kalloc(sizeof(vm_region_t));
+    *user_stack_region = (vm_region_t){
+        .base = user_stack - (stack_size * PAGE_SIZE),
+        .size = stack_size * PAGE_SIZE,
+        .flags = 0x7
+    };
+
+    vm_alloc(&task->space, user_stack_region);
+    vm_map_region(&task->space, user_stack_region);
 
     jump_user_mode(user_stack, entry);
 
