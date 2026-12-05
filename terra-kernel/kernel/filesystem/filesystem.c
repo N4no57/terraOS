@@ -79,7 +79,7 @@ int fs_mount(BlockDevice *device) {
 
     register_volume(&entry);
 
-    return 0;
+    return entry.id;
 }
 
 // volume table
