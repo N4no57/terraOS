@@ -53,7 +53,7 @@ void heap_init(void) {
 }
 
 void* kalloc(size_t size) {
-    size = (size + 0xF) & (~0x1F);
+    size = (size + 0xF) & (~0xF);
 
     if (size > heap.avail) {
         return NULL;
