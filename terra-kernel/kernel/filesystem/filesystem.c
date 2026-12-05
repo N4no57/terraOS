@@ -93,7 +93,7 @@ id get_vol_table_id() {
 int vol_table_init() {
     volume_table.capacity = 8;
     volume_table.length = 0;
-    volume_table.entries = kalloc(file_table.capacity * sizeof(VolumeEntry));
+    volume_table.entries = kalloc(volume_table.capacity * sizeof(VolumeEntry));
 
     if (!volume_table.entries) return -1;
     return 0;
