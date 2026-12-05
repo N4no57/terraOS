@@ -1,10 +1,15 @@
 #include "../headers/utils.h"
 #include "../headers/fdc.h"
+#include "../headers/pmm.h"
+#include "../headers/vmm.h"
+#include "../headers/kheap.h"
 
 #define FLOPPY_144_SECTORS_PER_TRACK 18 // TODO do NOT trust this long term; placeholder until we can read it from the drive...
 
-u64 fdc_dma_buffer = 0;
-u32 fdc_dma_phys_addr = 0;
+extern address_space_t kernel_space;
+
+u64 fdc_dma_buffer;
+u32 fdc_dma_phys_addr;
 
 typedef enum {
     STATUS_REGISTER_A                = 0x3F0, // read-only
@@ -223,6 +228,24 @@ void fdc_dma_read() {
 }
 
 int fdc_init() {
+    // init DMA space
+    fdc_dma_phys_addr = (u32)pmm_alloc_frames(3);
+
+    vm_region_t *dma_space = kalloc(sizeof(vm_region_t));
+    *dma_space = (vm_region_t){
+        .base = kernel_space.regions->base + kernel_space.regions->size,
+        .size = PAGE_SIZE * 3,
+        .flags = 0x3
+    };
+
+    vm_alloc(&kernel_space, dma_space);
+    fdc_dma_buffer = dma_space->base;
+
+    for (u64 i = 0; i < 3; i++) {
+        vm_map(&kernel_space, dma_space->base + (i * PAGE_SIZE), fdc_dma_phys_addr + (i * PAGE_SIZE), dma_space->flags);
+    }
+
+    // init controller
     fdc_send_command(VERSION);
 
     if (fdc_read_data() != 0x90) {
