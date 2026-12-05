@@ -77,7 +77,7 @@ void *early_alloc_page() {
 }
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
-    /// early init phase
+    // early init phase
     cpu_early_init();
     early_memory_init(&mmap, mmap_count);
 
@@ -101,86 +101,76 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     // late init phase
     init_block_device_interface();
+    vol_table_init();
 
+    fdc_init();
+
+    //! THIS IS KERNEL TESTING BS
+
+    FDCDriverData test_fdc_data = {
+        .drive_num = 0
+    };
+
+    BlockDevice floppy_disk = {
+        .read_sector = fdc_read_sector,
+        .write_sector = fdc_write_sector,
+        .driver_data = &test_fdc_data,
+        .sector_size = 512,
+        .sector_count = 5
+    };
+
+    u8 boot_sector[512];
+
+    fdc_read_sector(&floppy_disk, 0, 1, boot_sector);
+
+    floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
+
+    int vol_id = fs_mount(&floppy_disk);
+    VolumeEntry *drive = get_volume(vol_id);
+
+    // load user elf file
+
+    u32 size;
+    u8 *user_program_elf;
+    fat12_read_entry(drive->volume, "TEST    ", "ELF", &user_program_elf, &size);
+
+    struct task user_program = {
+        .space = {
+            .is_kernel = false,
+            .regions = kernel_space.regions,
+        }
+    };
+    user_program.pid = 1;
+
+    fd_init(&user_program.fds);
+
+    void *user_pml4_phys = pmm_alloc_frame();
+
+    vm_region_t *user_pml4t = kalloc(sizeof(vm_region_t));
+    *user_pml4t = (vm_region_t){
+        .base = user_program.space.regions->base + user_program.space.regions->size,
+        .size = sizeof(u64) * 512,
+        .flags = 0x3
+    };
+
+    vm_alloc(&user_program.space, user_pml4t);
+    vm_map(&kernel_space, (u64)user_program.space.pml4t, (u64)user_pml4_phys, 0x3);
+
+    memcpy(user_program.space.pml4t, kernel_space.pml4t, 0x1000);
+
+    user_program.space.regions->next = kernel_space.regions;
+
+    __asm__ volatile (
+        "mov %0, %%cr3"
+        :
+        : "r"(user_pml4_phys)
+    );
+
+    load_elf(&user_program, (void *)user_program_elf);
 
     while (1) {
         __asm__ volatile ("hlt");
     }
-    
-    // // allocate buffer for floppy disk read/write operations
-    // // has to be withing a 64 KiB boundary
-    // if (((next_free & 0xFFFF) + PAGE_SIZE * 3) > 0x10000) {
-    //     while (true) {
-    //         __asm__ volatile ("hlt");
-    //     }
-    // }
-
-    // void *floppy_buffer = alloc_page();
-    // alloc_page();
-    // alloc_page(); // three pages for the full 18 * 512 byte size of a track
-
-    // heap_start = alloc_page();
-    // for (u8 i = 0; i < 3 + 0x20; i++) {
-    //     heap_end = alloc_page() + PAGE_SIZE;
-    // }
-    // heap_init();
-
-    // memset((void*)VGA_MEMORY, 0, 80 * 25 * 2); // clear screen
-
-    // enable_syscall();
-    // syscall_stack = ((u64)(alloc_page() + PAGE_SIZE) & -16); // allocate a page for the syscall stack
-
-    // fdc_dma_buffer = (u64)floppy_buffer;
-    // fdc_dma_phys_addr = (u32)v2p(floppy_buffer);
-
-    // fdc_init();
-
-    // init_block_device_interface();
-    // vol_table_init();
-
-    // FDCDriverData test_fdc_data = {
-    //     .drive_num = 0
-    // };
-
-    // BlockDevice floppy_disk = {
-    //     .read_sector = fdc_read_sector,
-    //     .write_sector = fdc_write_sector,
-    //     .driver_data = &test_fdc_data,
-    //     .sector_size = 512,
-    //     .sector_count = 5
-    // };
-
-    // u8 boot_sector[512];
-
-    // fdc_read_sector(&floppy_disk, 0, 1, boot_sector);
-
-    // floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
-
-    // fs_mount(&floppy_disk);
-
-    // //! Everything below this line is TESTING ONLY and not actual kernel bs
-
-    // // load user elf file
-
-    // u32 size;
-    // u8 *user_program_elf;
-    // // fat12_read_entry(&drive, "TEST    ", "ELF", &user_program_elf, &size);
-
-    // struct task user_program = {0};
-    // user_program.pid = 1;
-
-    // void *user_pml4_phys = pmm_alloc();
-    // user_program.pml4t = (u64 *)((u64)user_pml4_phys + KERNEL_BASE);
-    // map_page((page_table_t){pml4t, true}, (u64)user_program.pml4t, (u64)user_pml4_phys, 0x3);
-    // memcpy(user_program.pml4t, pml4t, 0x1000);
-
-    // __asm__ volatile (
-    //     "mov %0, %%cr3"
-    //     :
-    //     : "r"(user_pml4_phys)
-    // );
-
-    // load_elf(&user_program, (void *)user_program_elf);
 }
 
 void cpu_early_init() {

@@ -116,7 +116,8 @@ int register_volume(VolumeEntry *entry) {
 
     entry->id = get_vol_table_id();
 
-    memcpy(&volume_table.entries[volume_table.length++], entry, sizeof(VolumeEntry));
+    memcpy(&volume_table.entries[volume_table.length], entry, sizeof(VolumeEntry));
+    volume_table.length++;
 
     return 0;
 }
