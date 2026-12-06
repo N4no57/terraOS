@@ -1,4 +1,5 @@
-#include "file_table.h"
+#include "filesystem/file_table.h"
+#include "kheap.h"
 
 FileTable file_table;
 

@@ -1,6 +1,6 @@
-#include "../headers/filesystem.h"
-#include "../headers/volume.h"
-#include "../headers/kheap.h"
+#include "filesystem/filesystem.h"
+#include "filesystem/volume.h"
+#include "kheap.h"
 
 FSType detect_fs(u8 *boot_sector) {
     if (*(u16 *)(boot_sector + 0x1FE) == 0xAA55) {

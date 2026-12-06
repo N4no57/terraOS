@@ -2,8 +2,8 @@
 #define PROCESS_H
 
 #include "utils.h"
-#include "filesystem.h"
 #include "vmm.h"
+#include "filesystem/file_descriptor.h"
 
 struct regs {
     u64 rax;

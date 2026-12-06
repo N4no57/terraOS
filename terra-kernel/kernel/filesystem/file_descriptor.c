@@ -1,6 +1,7 @@
 #include <stdbool.h>
 
-#include "file_descriptor.h"
+#include "filesystem/file_descriptor.h"
+#include "kheap.h"
 
 int fd_init(fd_table *table) {
     table->length = 0;
