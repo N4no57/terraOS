@@ -28,5 +28,6 @@ int ft_init();
 int ft_add(FileEntry *entry);
 int ft_remove(id fte_id);
 FileTable *ft_get(id fte_id);
+FileTable *ft_find(char *filename);
 
 #endif // FT_H
