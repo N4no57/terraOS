@@ -17,18 +17,6 @@ typedef enum FS_TYPE {
     FS_UNKNOWN
 } FSType;
 
-typedef struct VolumeEntry {
-    id id;
-    void *volume;
-    FSType type;
-} VolumeEntry;
-
-typedef struct VolumeTable {
-    VolumeEntry *entries;
-    size_t length;
-    size_t capacity;
-} VolumeTable;
-
 typedef struct fd_table { // per process file descriptors
     id *entries;    // id of file entry this fd points to
     int length;     // int instead of u32/u64/size_t because fd is of type int or sum
@@ -54,11 +42,6 @@ typedef struct FileTable {
 
 FSType detect_fs(u8 *boot_sector);
 int fs_mount(BlockDevice *device);
-
-int vol_table_init();
-int register_volume(VolumeEntry *entry);
-int unregister_volume(id volume_id);
-VolumeEntry *get_volume(id volume_id);
 
 int fd_init(fd_table *table);
 int fd_add(fd_table *table, id fid);
