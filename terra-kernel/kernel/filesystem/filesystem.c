@@ -2,8 +2,6 @@
 #include "../headers/volume.h"
 #include "../headers/kheap.h"
 
-FileTable file_table;
-
 FSType detect_fs(u8 *boot_sector) {
     if (*(u16 *)(boot_sector + 0x1FE) == 0xAA55) {
         u32 root_dir_sectors = ((*(u16 *)(boot_sector + 0x11) * 32) + (*(u16 *)(&boot_sector[0x0B]) - 1)) / *(u16 *)(&boot_sector[0x0B]);
