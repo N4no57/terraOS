@@ -1,6 +1,8 @@
 #ifndef FT_H
 #define FT_H
 
+#include <stdbool.h>
+
 #include "utils.h"
 
 typedef struct FileEntry {
@@ -10,6 +12,8 @@ typedef struct FileEntry {
     u32 ref_count;
 
     char *filename;
+
+    bool valid;
 
     // file ops
 } FileEntry;
@@ -21,5 +25,8 @@ typedef struct FileTable {
 } FileTable;
 
 int ft_init();
+int ft_add(FileEntry *entry);
+int ft_remove(id fte_id);
+FileTable *ft_get(id fte_id);
 
 #endif // FT_H
