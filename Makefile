@@ -2,8 +2,8 @@ CROSS_GCC := $(HOME)/opt/cross64/bin/x86_64-elf-gcc
 CROSS_LINK := $(HOME)/opt/cross64/bin/x86_64-elf-ld
 CROSS_AS  := nasm
 
-INCLUDES := -I terra-kernel/kernel
-CFLAGS := -ffreestanding -Wall -nostdlib -mcmodel=kernel -fno-omit-frame-pointer -O0 # -flto
+INCLUDES := -I terra-kernel/kernel/headers
+CFLAGS := -ffreestanding -Wall -nostdlib -mcmodel=kernel -fno-omit-frame-pointer $(INCLUDES) -O0 # -flto
 LDFLAGS := -nostdlib -O0 # -flto
 
 kernel_c_files := $(shell find terra-kernel/kernel -name '*.c')
