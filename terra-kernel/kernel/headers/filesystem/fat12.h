@@ -53,7 +53,7 @@ typedef struct {
     u32 cwd; // this is in sectors
     char path[MAX_PATH];
 
-    BlockDevice *device;
+    id block_device;
 } FAT12Volume;
 
 // return value meaning:
@@ -63,7 +63,7 @@ typedef struct {
 // -4 insufficient disk space
 // -5 invalid filesystem/unsupported operation
 
-int fat12_mount(FAT12Volume *volume, BlockDevice *device);
+int fat12_mount(FAT12Volume *volume, id block_device);
 
 int fat12_get_entry(FAT12Volume *volume, char name[8], char ext[3], fat12_directory_t *entry);
 
