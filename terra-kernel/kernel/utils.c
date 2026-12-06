@@ -30,6 +30,14 @@ int memcmp(const void *s1, const void *s2, size_t n) {
     return 0;
 }
 
+int strcmp(const void *s1, const void *s2) {
+    while (*s1 && (*s1 == *s2)) {
+        s1++;
+        s2++;
+    }
+    return (unsigned char)*s1 - (unsigned char)*s2;
+}
+
 void panic(const char* message) {
     i32 y = 12;
     for (i32 i = 0; message[i] != '\0'; i++) {
