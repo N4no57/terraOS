@@ -1,6 +1,7 @@
 #include "../headers/utils.h"
 #include "../headers/vmm.h"
 #include "../headers/kheap.h"
+#include "../headers/process.h"
 
 extern address_space_t kernel_space;
 
@@ -19,7 +20,7 @@ void sys_close(int fd);
 
 u64 syscall_stack = 0;
 
-void syscall_handler(u64 syscall, u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
+u64 syscall_handler(u64 syscall, u64 arg_0, u64 arg_1, u64 arg_2, u64 arg_3, u64 arg_4, u64 arg_5) {
     u64 retval = 0;
 
     switch (syscall) {
@@ -51,8 +52,19 @@ void sys_exit() {
     }
 }
 
+extern struct task *testing; // !TESTING PURPOSES ONLY!!!
+
 int sys_open(const char *filename, int flags, u64 mode) {
-    
+    //! THIS IS FOR TESTING PURPOSES!!!!!
+    fd_table *fdt = &testing->fds;
+
+    // normal execution
+    // the order is:
+    // inode -> file -> descriptor
+
+    // the file table is checked for if there is an open file with the same flags/mode
+
+    return fd_add(fdt, 0);
 }
 
 void sys_read(int fd, void *buf, size_t count) {
