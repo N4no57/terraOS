@@ -49,7 +49,7 @@ void *memcpy(void* dest, const void* src, size_t count);
 void *memset(void* dest, int c, size_t count);
 int memcmp(const void *s1, const void *s2, size_t n);
 
-int strcmp(const void *s1, const void *s2);
+int strcmp(const char *s1, const char *s2);
 
 void panic(const char* message) __attribute__((noreturn));
 
