@@ -65,7 +65,7 @@ int fs_mount(BlockDevice *device) {
     switch (type) {
         case FS_FAT12: {
             FAT12Volume *volume = kalloc(sizeof(FAT12Volume));
-            fat12_mount(volume, device);
+            fat12_mount(volume, device->id);
             entry.volume = volume;
             break;
         } default: {
