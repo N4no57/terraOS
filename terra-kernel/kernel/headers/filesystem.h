@@ -17,12 +17,6 @@ typedef enum FS_TYPE {
     FS_UNKNOWN
 } FSType;
 
-typedef struct fd_table { // per process file descriptors
-    id *entries;    // id of file entry this fd points to
-    int length;     // int instead of u32/u64/size_t because fd is of type int or sum
-    int capacity;
-} fd_table;
-
 // global file table
 
 typedef struct FileEntry {
@@ -42,11 +36,5 @@ typedef struct FileTable {
 
 FSType detect_fs(u8 *boot_sector);
 int fs_mount(BlockDevice *device);
-
-int fd_init(fd_table *table);
-int fd_add(fd_table *table, id fid);
-int fd_remove(fd_table *table, int fd);
-int fd_free(fd_table *table);
-
 
 #endif // FS_H
