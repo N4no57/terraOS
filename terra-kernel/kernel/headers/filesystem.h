@@ -17,9 +17,6 @@ typedef enum FS_TYPE {
     FS_UNKNOWN
 } FSType;
 
-#define INVALID_ID SIZE_MAX
-typedef size_t id;
-
 typedef struct VolumeEntry {
     id id;
     void *volume;

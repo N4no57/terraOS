@@ -15,6 +15,8 @@ typedef int64_t i64;
 
 typedef u64 size_t;
 
+typedef size_t id;
+
 #define KERNEL_BASE 0xFFFFFFFF80000000
 #define KERNEL_END  0xFFFFFFFF80200000
 
@@ -33,6 +35,8 @@ typedef u64 size_t;
 #define LSTAR_MSR   0xC0000082
 #define CSTAR_MSR   0xC0000083
 #define SFMASK_MSR  0xC0000084
+
+#define INVALID_ID SIZE_MAX
 
 typedef struct {
     u64 base_addr;
