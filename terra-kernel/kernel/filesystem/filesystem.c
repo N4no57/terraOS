@@ -187,7 +187,7 @@ int fd_add(fd_table *table, id fid) {
 int fd_remove(fd_table *table, int fd) {
     if (fd < 0) return -1;
     if (table->entries[fd] == INVALID_ID) return -1;
-    table->entries[fd] == INVALID_ID;
+    table->entries[fd] = INVALID_ID;
 }
 
 int fd_free(fd_table *table) {
