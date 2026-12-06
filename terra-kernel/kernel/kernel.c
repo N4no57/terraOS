@@ -1,15 +1,16 @@
-#include "headers/utils.h"
-#include "headers/pmm.h"
-#include "headers/vmm.h"
-#include "headers/kheap.h"
-#include "headers/idt.h"
-#include "headers/fdc.h"
-#include "headers/block_device.h"
-#include "headers/syscall.h"
-#include "headers/fat12.h"
-#include "headers/elf_parser.h"
-#include "headers/filesystem.h"
-#include "headers/process.h"
+#include "utils.h"
+#include "pmm.h"
+#include "vmm.h"
+#include "kheap.h"
+#include "idt.h"
+#include "fdc.h"
+#include "block_device.h"
+#include "syscall.h"
+#include "fat12.h"
+#include "elf_parser.h"
+#include "filesystem.h"
+#include "process.h"
+#include "volume.h"
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) __attribute__((section(".kernel")));
 void cpu_early_init();
@@ -75,6 +76,8 @@ void *early_alloc_page() {
     early_next_free += PAGE_SIZE;
     return page;
 }
+
+struct task *testing; //! THIS IS FOR TESTING PURPOSES
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     // early init phase
@@ -162,6 +165,8 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
     memcpy(user_program.space.pml4t, kernel_space.pml4t, 0x1000);
 
     user_program.space.regions->next = kernel_space.regions;
+
+    testing = &user_program;
 
     __asm__ volatile (
         "mov %0, %%cr3"

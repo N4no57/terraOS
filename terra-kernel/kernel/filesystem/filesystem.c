@@ -1,5 +1,6 @@
 #include "filesystem/filesystem.h"
 #include "filesystem/volume.h"
+#include "filesystem/fat12.h"
 #include "kheap.h"
 
 FSType detect_fs(u8 *boot_sector) {
@@ -27,27 +28,6 @@ FSType detect_fs(u8 *boot_sector) {
 
     return FS_UNKNOWN;
 }
-
-typedef struct {
-    u8 sectors_per_cluster; // Sectors per cluster
-    u16 reserved_sectors; // Reserved sectors before FAT
-    u8 num_fats; // Number of FAT tables (usually 2)
-    u16 root_entry_count; // Number of root directory entries
-    u8 media_descriptor; // Media descriptor type
-    u16 sectors_per_fat; // Sectors per FAT table
-    u32 hidden_sectors; // Hidden sectors before the partition
-} fat12_header_t;
-
-typedef struct {
-    fat12_header_t metadata;
-
-    u32 cwd; // this is in sectors
-    char path[MAX_PATH];
-
-    BlockDevice *device;
-} FAT12Volume;
-
-int fat12_mount(FAT12Volume *volume, BlockDevice *device);
 
 int fs_mount(BlockDevice *device) {
     u8 *boot_sector = kalloc(device->sector_size);

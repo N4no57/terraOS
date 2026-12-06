@@ -48,14 +48,16 @@ int ft_remove(id fte_id) {
     return 0;
 }
 
-FileTable *ft_get(id fte_id) {
+FileEntry *ft_get(id fte_id) {
     return &file_table.entries[fte_id];
 }
 
-FileTable *ft_find(char *filename) {
+FileEntry *ft_find(char *filename) {
     for (u64 i = 0; i < file_table.length; i++) {
         if (strcmp(filename, file_table.entries[i].filename) == 0) {
             return &file_table.entries[i];
         }
     }
+
+    return NULL;
 }
