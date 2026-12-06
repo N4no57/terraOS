@@ -1,5 +1,3 @@
-#include <stdbool.h>
-
 #include "../headers/filesystem.h"
 #include "../headers/volume.h"
 #include "../headers/kheap.h"
@@ -83,12 +81,3 @@ int fs_mount(BlockDevice *device) {
 }
 
 // file table
-
-int f_table_init() {
-    file_table.length = 0;
-    file_table.capacity = 8;
-    file_table.entries = kalloc(file_table.capacity * sizeof(FileEntry));
-    
-    if (!file_table.entries) return -1;
-    return 0;
-}

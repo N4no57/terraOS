@@ -17,23 +17,6 @@ typedef enum FS_TYPE {
     FS_UNKNOWN
 } FSType;
 
-// global file table
-
-typedef struct FileEntry {
-    id inode_id;
-
-    u32 flags;
-    u32 ref_count;
-
-    // file ops
-} FileEntry;
-
-typedef struct FileTable {
-    FileEntry *entries;
-    size_t length;
-    size_t capacity;
-} FileTable;
-
 FSType detect_fs(u8 *boot_sector);
 int fs_mount(BlockDevice *device);
 
