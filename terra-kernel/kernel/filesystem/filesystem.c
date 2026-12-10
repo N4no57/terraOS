@@ -37,16 +37,15 @@ int fs_mount(BlockDevice *device) {
 
     if (type == FS_UNKNOWN) return -1;
 
-    VolumeEntry entry = {
-        .type = type,
-        .volume = NULL
-    };
+    VolumeEntry entry = {0};
 
     switch (type) {
         case FS_FAT12: {
             FAT12Volume *volume = kalloc(sizeof(FAT12Volume));
             fat12_mount(volume, device->id);
-            entry.volume = volume;
+            entry.volume_data = volume;
+
+            // TODO volume operation setting
             break;
         } default: {
             return -1;
