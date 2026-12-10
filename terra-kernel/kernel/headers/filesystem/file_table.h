@@ -6,16 +6,22 @@
 #include "utils.h"
 
 typedef struct FileEntry {
-    id inode_id;
-
     u32 flags;
-    u32 ref_count;
 
+    u64 file_offset;
+    u64 file_size;
+    
     char *filename;
 
-    bool valid;
+    void *fs_data; // data for the underlying operations
 
     // file ops
+
+    i64 (*read)(FileEntry *, void *, u64);
+    i64 (*write)(FileEntry *, const void *, u64);
+    i32 (*close)(FileEntry *);
+    
+    bool valid;
 } FileEntry;
 
 typedef struct FileTable {
