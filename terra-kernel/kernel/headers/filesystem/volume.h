@@ -12,7 +12,7 @@ typedef struct VolumeEntry {
     int (*get_entry)(struct VolumeEntry *, char *, void *); // data, name, entry
     int (*create_entry)(struct VolumeEntry *, char *, u8, u64);
     int (*delete_entry)(struct VolumeEntry *, char *);
-    int (*read_entry)(struct VolumeEntry *, char *, u8 *, u64);
+    int (*read_entry)(struct VolumeEntry *, char *, u8 **, u64 *);
     int (*write_entry)(struct VolumeEntry *, char *, const u8 *, u64);
     int (*traverse_path)(struct VolumeEntry *, char *); // this one is special as if it starts with "/" then it assumes root
 } VolumeEntry;

@@ -457,7 +457,7 @@ int fat12_mount(FAT12Volume *volume, id block_device) {
     return result; // Successfully mounted
 }
 
-int fat12_get_entry(VolumeEntry *volume, char *name, fat12_directory_t *entry) {
+int fat12_get_entry(VolumeEntry *volume, char *name, void *entry) {
     // need to split name into the 8 char name and 3 char ext
     // take name: "file.txt", "kernel.bin", "test.elf", "banananana.bean"
     // find the the point and truncate to the chars
@@ -490,7 +490,7 @@ int fat12_get_entry(VolumeEntry *volume, char *name, fat12_directory_t *entry) {
             return -1;
         }
 
-        memcpy(entry, &(root_dir[entry_info.index * 64]), sizeof(fat12_directory_t));
+        memcpy((fat12_directory_t *)entry, &(root_dir[entry_info.index * 64]), sizeof(fat12_directory_t));
 
         kfree(root_dir);
         return 0;
@@ -506,13 +506,13 @@ int fat12_get_entry(VolumeEntry *volume, char *name, fat12_directory_t *entry) {
         return -1;
     }
 
-    memcpy(entry, &cluster[entry_info.index * 64], sizeof(fat12_directory_t));
+    memcpy((fat12_directory_t *)entry, &cluster[entry_info.index * 64], sizeof(fat12_directory_t));
 
     kfree(cluster);
     return 0;
 }
 
-int fat12_create_entry(VolumeEntry *volume, char *name, u8 flags, u32 size) {
+int fat12_create_entry(VolumeEntry *volume, char *name, u8 flags, u64 size) {
     char fName[8];
     char ext[3];
 
@@ -680,7 +680,7 @@ int fat12_delete_entry(VolumeEntry *volume, char *name) {
 }
 
 // folders don't count as readable/writable but they are "readable"/"writable" through create and delete entry
-int fat12_read_entry(VolumeEntry *volume, char *name, u8 **buffer, u32 *size) {
+int fat12_read_entry(VolumeEntry *volume, char *name, u8 **buffer, u64 *size) {
     char fName[8];
     char ext[3];
 
@@ -814,7 +814,7 @@ int fat12_read_entry(VolumeEntry *volume, char *name, u8 **buffer, u32 *size) {
     return 0;
 }
 
-int fat12_write_entry(VolumeEntry *volume, char *name, u8 *buffer, u32 size) {
+int fat12_write_entry(VolumeEntry *volume, char *name, const u8 *buffer, u64 size) {
     char fName[8];
     char ext[3];
 
