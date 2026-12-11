@@ -3,14 +3,14 @@
 #include "vmm.h"
 #include "kheap.h"
 #include "idt.h"
-#include "fdc.h"
-#include "block_device.h"
 #include "syscall.h"
-#include "fat12.h"
 #include "elf_parser.h"
-#include "filesystem.h"
 #include "process.h"
-#include "volume.h"
+#include "drivers/fdc.h"
+#include "filesystem/block_device.h"
+#include "filesystem/fat12.h"
+#include "filesystem/filesystem.h"
+#include "filesystem/volume.h"
 
 void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) __attribute__((section(".kernel")));
 void cpu_early_init();
@@ -126,6 +126,8 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     fdc_read_sector(&floppy_disk, 0, 1, boot_sector);
 
+    register_block_device(&floppy_disk);
+
     floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
 
     int vol_id = fs_mount(&floppy_disk);
@@ -135,7 +137,8 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     u32 size;
     u8 *user_program_elf;
-    fat12_read_entry(drive->volume, "TEST    ", "ELF", &user_program_elf, &size);
+    char fName[] = "TEST.ELF";
+    fat12_get_entry(drive, fName, NULL);
 
     struct task user_program = {
         .space = {
