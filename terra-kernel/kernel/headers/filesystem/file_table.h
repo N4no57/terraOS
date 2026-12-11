@@ -17,9 +17,9 @@ typedef struct FileEntry {
 
     // file ops
 
-    i64 (*read)(FileEntry *, void *, u64);
-    i64 (*write)(FileEntry *, const void *, u64);
-    i32 (*close)(FileEntry *);
+    i64 (*read)(struct FileEntry *, void *, u64);
+    i64 (*write)(struct FileEntry *, const void *, u64);
+    i32 (*close)(struct FileEntry *);
     
     bool valid;
 } FileEntry;
