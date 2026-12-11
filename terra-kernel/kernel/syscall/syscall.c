@@ -55,12 +55,11 @@ void sys_exit() {
 extern struct task *testing; // !TESTING PURPOSES ONLY!!!
 
 int sys_open(const char *filename, int flags, u64 mode) {
-    //! THIS IS FOR TESTING PURPOSES!!!!!
-    fd_table *fdt = &testing->fds;
+    fd_table *fdt = &testing->fds; //! THIS IS FOR TESTING PURPOSES!!!!!
 
     // normal execution
     // the order is:
-    // inode -> file -> descriptor
+    // file -> descriptor
 
     // the file table is checked for if there is an open file with the same flags/mode
 

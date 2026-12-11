@@ -126,19 +126,19 @@ void kernel_main(bios_mmap_entry *mmap, u64 mmap_count) {
 
     fdc_read_sector(&floppy_disk, 0, 1, boot_sector);
 
-    register_block_device(&floppy_disk);
-
     floppy_disk.sector_count = *(u16 *)(&boot_sector[0x13]) == 0 ? *(u32 *)(&boot_sector[0x20]) : *(u16 *)(&boot_sector[0x13]);
+
+    register_block_device(&floppy_disk);
 
     int vol_id = fs_mount(&floppy_disk);
     VolumeEntry *drive = get_volume(vol_id);
 
     // load user elf file
 
-    u32 size;
+    u64 size;
     u8 *user_program_elf;
     char fName[] = "TEST.ELF";
-    fat12_get_entry(drive, fName, NULL);
+    drive->read_entry(drive, fName, &user_program_elf, &size);
 
     struct task user_program = {
         .space = {
