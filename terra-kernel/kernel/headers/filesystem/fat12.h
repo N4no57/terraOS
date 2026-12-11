@@ -67,11 +67,11 @@ int fat12_mount(FAT12Volume *volume, id block_device);
 
 int fat12_get_entry(VolumeEntry *volume, char *name, fat12_directory_t *entry);
 
-// int fat12_create_entry(VolumeEntry *volume, char name[8], char ext[3], u8 flags, u32 size);
-// int fat12_delete_entry(VolumeEntry *volume, char name[8], char ext[3]);
+int fat12_create_entry(VolumeEntry *volume, char *name, u8 flags, u32 size);
+int fat12_delete_entry(VolumeEntry *volume, char *name);
 
-// int fat12_read_entry(VolumeEntry *volume, char name[8], char ext[3], u8 **buffer, u32 *size);
-// int fat12_write_entry(VolumeEntry *volume, char name[8], char ext[3], u8 *buffer, u32 size);
+int fat12_read_entry(VolumeEntry *volume, char *name, u8 **buffer, u32 *size);
+int fat12_write_entry(VolumeEntry *volume, char *name, u8 *buffer, u32 size);
 
 int fat12_traverse_path(VolumeEntry *volume, char *path);
 

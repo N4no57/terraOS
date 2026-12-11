@@ -45,7 +45,13 @@ int fs_mount(BlockDevice *device) {
             fat12_mount(volume, device->id);
             entry.volume_data = volume;
 
-            // TODO volume operation setting
+            entry.traverse_path = fat12_traverse_path;
+            entry.get_entry = fat12_get_entry;
+            entry.create_entry = fat12_create_entry;
+            entry.delete_entry = fat12_delete_entry;
+            entry.read_entry = fat12_read_entry;
+            entry.write_entry = fat12_write_entry;
+
             break;
         } default: {
             return -1;

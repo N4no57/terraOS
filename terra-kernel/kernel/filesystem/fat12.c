@@ -417,8 +417,12 @@ int get_fat12_name(char *name, char fName[8], char ext[3]) {
     u8 copy_len = dot_idx > 8 ? 8 : dot_idx;
     memcpy(fName, name, copy_len);
 
+    if (copy_len < 8) memset(fName + copy_len, 0x20, 8 - copy_len);
+
     copy_len = dot_idx + 4 > len ? len - dot_idx - 1: 3;
     memcpy(ext, name + dot_idx + 1, copy_len);
+
+    if (copy_len < 3) memset(ext + copy_len, 0x20, 3 - copy_len);
 }
 
 // void API facing get functions
@@ -508,16 +512,21 @@ int fat12_get_entry(VolumeEntry *volume, char *name, fat12_directory_t *entry) {
     return 0;
 }
 
-int fat12_create_entry(VolumeEntry *volume, char name[8], char ext[3], u8 flags, u32 size) {
+int fat12_create_entry(VolumeEntry *volume, char *name, u8 flags, u32 size) {
+    char fName[8];
+    char ext[3];
+
+    get_fat12_name(name, fName, ext);
+
     FAT12Volume *fat12 = volume->volume_data;
 
     BlockDevice *device = get_block_device(fat12->block_device);
 
     int result = 0;
-    entry_get_t entry_info = get_entry(fat12, name, ext);
+    entry_get_t entry_info = get_entry(fat12, fName, ext);
     if (entry_info.valid == true) return -3;
 
-    fat12_directory_t entry = generate_entry(name, ext, flags, size);
+    fat12_directory_t entry = generate_entry(fName, ext, flags, size);
 
     u32 length = size / (device->sector_size * fat12->metadata.sectors_per_cluster) + 1;
     u16 *cluster_chain;
@@ -593,13 +602,18 @@ int fat12_create_entry(VolumeEntry *volume, char name[8], char ext[3], u8 flags,
     return -4;
 }
 
-int fat12_delete_entry(VolumeEntry *volume, char name[8], char ext[3]) {
+int fat12_delete_entry(VolumeEntry *volume, char *name) {
+    char fName[8];
+    char ext[3];
+
+    get_fat12_name(name, fName, ext);
+
     FAT12Volume *fat12 = volume->volume_data;
 
     BlockDevice *device = get_block_device(fat12->block_device);
 
     int result = 0;
-    entry_get_t entry_info = get_entry(fat12, name, ext);
+    entry_get_t entry_info = get_entry(fat12, fName, ext);
 
     if (!entry_info.valid) {
         return -2; // Entry not found
@@ -666,7 +680,12 @@ int fat12_delete_entry(VolumeEntry *volume, char name[8], char ext[3]) {
 }
 
 // folders don't count as readable/writable but they are "readable"/"writable" through create and delete entry
-int fat12_read_entry(VolumeEntry *volume, char name[8], char ext[3], u8 **buffer, u32 *size) {
+int fat12_read_entry(VolumeEntry *volume, char *name, u8 **buffer, u32 *size) {
+    char fName[8];
+    char ext[3];
+
+    get_fat12_name(name, fName, ext);
+
     FAT12Volume *fat12 = volume->volume_data;
 
     BlockDevice *device = get_block_device(fat12->block_device);
@@ -674,7 +693,7 @@ int fat12_read_entry(VolumeEntry *volume, char name[8], char ext[3], u8 **buffer
     int result = 0; // TODO return error if folder
     *buffer = NULL;
 
-    entry_get_t entry_info = get_entry(fat12, name, ext);
+    entry_get_t entry_info = get_entry(fat12, fName, ext);
 
     if (!entry_info.valid) {
         return -2; // Entry not found
@@ -795,13 +814,18 @@ int fat12_read_entry(VolumeEntry *volume, char name[8], char ext[3], u8 **buffer
     return 0;
 }
 
-int fat12_write_entry(VolumeEntry *volume, char name[8], char ext[3], u8 *buffer, u32 size) {
+int fat12_write_entry(VolumeEntry *volume, char *name, u8 *buffer, u32 size) {
+    char fName[8];
+    char ext[3];
+
+    get_fat12_name(name, fName, ext);
+
     FAT12Volume *fat12 = volume->volume_data;
 
     BlockDevice *device = get_block_device(fat12->block_device);
 
     int result = 0; // TODO return error if folder
-    entry_get_t entry_info = get_entry(fat12, name, ext);
+    entry_get_t entry_info = get_entry(fat12, fName, ext);
 
     if (!entry_info.valid) {
         return -2; // Entry not found
