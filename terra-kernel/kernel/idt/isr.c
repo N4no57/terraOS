@@ -1,5 +1,5 @@
-#include "../headers/isr.h"
-#include "../headers/fdc.h"
+#include "isr.h"
+#include "drivers/fdc.h"
 
 // Video memory for debug output
 extern u16 *VGA_MEMORY;

@@ -1,8 +1,8 @@
-#include "../headers/utils.h"
-#include "../headers/fdc.h"
-#include "../headers/pmm.h"
-#include "../headers/vmm.h"
-#include "../headers/kheap.h"
+#include "utils.h"
+#include "drivers/fdc.h"
+#include "pmm.h"
+#include "vmm.h"
+#include "kheap.h"
 
 #define FLOPPY_144_SECTORS_PER_TRACK 18 // TODO do NOT trust this long term; placeholder until we can read it from the drive...
 
